@@ -106,6 +106,8 @@
   #turnName i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 
   .rail { position: sticky; top: 12px; align-self: start; }
+  .railhead { font: 600 11px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); margin: 14px 0 2px; }
+  .mininw { display: none; }
   .nw { padding: 4px 0 14px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
   .nw .big { font-family: var(--display); font-size: 40px; font-weight: 700; letter-spacing: -.02em; line-height: 1.05; font-variant-numeric: tabular-nums; }
   .nw .big.neg { color: var(--neg); }
@@ -184,7 +186,11 @@
   .chartbox .tip { position: absolute; top: 8px; transform: translateX(-50%); background: var(--panel3); border: 1px solid var(--line2); border-radius: 8px; padding: 5px 9px; font-size: 12px; pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .chartbox .tip b { display: block; color: var(--gold); font-size: 12px; } .chartbox .tip span { display: block; color: var(--muted); }
   .xticks { display: flex; justify-content: space-between; font-size: 12px; color: var(--faint); margin-top: 4px; font-variant-numeric: tabular-nums; }
-  .log { grid-column: 1 / -1; max-height: 220px; overflow: auto; font-size: 13px; }
+  .logwrap { grid-column: 1 / -1; }
+  .logwrap summary { cursor: pointer; font: 600 12px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); list-style: none; }
+  .logwrap summary::before { content: '▸ '; color: var(--gold); }
+  .logwrap[open] summary::before { content: '▾ '; }
+  .log { max-height: 260px; overflow: auto; font-size: 13px; margin-top: 10px; }
   .log div { padding: 5px 0; border-bottom: 1px dashed var(--line); color: var(--muted); }
   .log div b { color: var(--text); margin-right: 8px; font-variant-numeric: tabular-nums; }
 
@@ -301,6 +307,26 @@
 
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
+  /* ---------- start: stepped flow ---------- */
+  .resume { display: block; margin: 0 0 18px; border-color: var(--gold); color: var(--gold); }
+  .stepbar { display: flex; gap: 6px; list-style: none; margin: 0 0 22px; padding: 0 0 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .stepbar li { display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: 13.5px; font-weight: 600; padding: 6px 14px 6px 6px; border-radius: 999px; cursor: default; }
+  .stepbar li b { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line2); display: grid; place-items: center; font-size: 12px; flex-shrink: 0; }
+  .stepbar li.done { color: var(--muted); cursor: pointer; }
+  .stepbar li.done b { background: var(--pos); border-color: var(--pos); color: #06281a; font-size: 0; }
+  .stepbar li.done b::after { content: '✓'; font-size: 12px; }
+  .stepbar li.on { color: var(--text); background: var(--panel); }
+  .stepbar li.on b { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); }
+  .step { display: flex; flex-direction: column; animation: enter .3s cubic-bezier(.2,.8,.2,1) both; }
+  .step > h3:first-child { margin-top: 0; }
+  .step > .seg, .step > input { align-self: flex-start; }
+  .stepnav { display: flex; align-items: center; gap: 14px; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .stepnav .primary { margin-left: auto; }
+  .stepnav #stepHint { font-size: 13px; }
+  .stepnav #btnBack + #stepHint { margin-left: 0; }
+  .recap .stat:first-child { padding-top: 0; }
+  .recap .stat .v { font-weight: 600; max-width: 62%; }
+
   /* ---------- touch: 44px targets, 16px base ---------- */
   @media (pointer: coarse) {
     body { font-size: 16px; }
@@ -317,7 +343,15 @@
     .topbar { grid-template-columns: 1fr auto; }
     .timeline { grid-column: 1 / -1; order: 3; padding-top: 12px; }
     .rail { position: static; }
+    #game { display: flex; flex-direction: column; }
+    .topbar { order: 1; } .main { order: 2; } .rail { order: 3; } .chartwrap { order: 4; } .logwrap { order: 5; }
+    .topbar { grid-template-columns: 1fr auto; align-items: start; }
+    .agebox b { font-size: 30px; }
+    .mininw { display: block; font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .mininw.neg { color: var(--neg); }
     .rail .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+    .rail .stats .wide { grid-column: 1 / -1; }
+    .stat .k[title] { border-bottom: 0; }
     .nw .big { font-size: 34px; }
     .hero { grid-template-columns: 1fr; }
     .how { grid-template-columns: 1fr; }
@@ -328,6 +362,13 @@
     .card .title { font-size: 23px; }
     .opts button { padding: 12px 12px 12px 44px; }
     .chartbox svg { height: 170px; }
+    .habits-sum { flex-wrap: wrap; row-gap: 4px; }
+    .habits-sum #habitsText { flex: 1 0 100%; order: 3; }
+  }
+  @media (max-width: 560px) {
+    .rail .stats { grid-template-columns: 1fr; }
+    .stepbar li { padding: 6px 10px 6px 6px; font-size: 12.5px; }
+    .stepnav { flex-wrap: wrap; } .stepnav #stepHint { order: 3; width: 100%; }
   }
 </style>
 </head>
@@ -340,52 +381,73 @@
       <h1>Money<br><span>Life</span></h1>
       <p class="thesis"><b>One click, one year</b> — from your first salary to 85. A ghost lives a textbook plan with your <b>exact same luck</b>. Beat it.</p>
     </div>
-    <div class="how">
-      <div><b>Habits</b><span>Spend, invest, equity vs. gold vs. FD, 80C.</span></div>
-      <div><b>Big calls</b><span>Marriage, flat, kids, jobs, the crypto tip.</span></div>
-      <div><b>Surprises</b><span>Layoffs, hospitals, crashes, scams that pay at first.</span></div>
-    </div>
-    <h3>Who are you at the start?</h3>
-    <div class="personas" id="personas"></div>
-    <div class="panel you hidden" id="youForm">
-      <h3 class="eyebrow" style="margin-top:0">Your numbers</h3>
-      <div class="grid">
-        <div><label>Your age</label><input id="yAge" type="number" min="22" max="50" value="30"></div>
-        <div><label>Monthly salary (take-home ₹)</label><input id="ySal" type="number" min="5000" step="1000" value="60000"></div>
-        <div><label>Savings + investments (₹)</label><input id="ySav" type="number" min="0" step="10000" value="300000"></div>
-        <div><label>Loans outstanding (₹)</label><input id="yLoan" type="number" min="0" step="10000" value="0"></div>
-        <div><label>Married</label><select id="yMar"><option value="0">No</option><option value="1">Yes</option></select></div>
-        <div><label>Children</label><select id="yKids"><option value="0">None</option><option value="1">One</option><option value="2">Two</option></select></div>
-        <div class="sum" id="ySum"></div>
+    <button class="ghost resume hidden" id="btnResume">Continue</button>
+
+    <ol class="stepbar" id="stepBar">
+      <li data-s="1"><b>1</b>Who you are</li>
+      <li data-s="2"><b>2</b>What you want</li>
+      <li data-s="3"><b>3</b>Start</li>
+    </ol>
+
+    <div class="step" data-s="1">
+      <div class="how">
+        <div><b>Habits</b><span>Spend, invest, equity vs. gold vs. FD, 80C.</span></div>
+        <div><b>Big calls</b><span>Marriage, flat, kids, jobs, the crypto tip.</span></div>
+        <div><b>Surprises</b><span>Layoffs, hospitals, crashes, scams that pay at first.</span></div>
+      </div>
+      <h3>Pick a life to start from</h3>
+      <div class="personas" id="personas"></div>
+      <div class="panel you hidden" id="youForm">
+        <h3 class="eyebrow" style="margin-top:0">Your numbers</h3>
+        <div class="grid">
+          <div><label>Your age</label><input id="yAge" type="number" min="22" max="50" value="30"></div>
+          <div><label>Monthly salary (take-home ₹)</label><input id="ySal" type="number" min="5000" step="1000" value="60000"></div>
+          <div><label>Savings + investments (₹)</label><input id="ySav" type="number" min="0" step="10000" value="300000"></div>
+          <div><label>Loans outstanding (₹)</label><input id="yLoan" type="number" min="0" step="10000" value="0"></div>
+          <div><label>Married</label><select id="yMar"><option value="0">No</option><option value="1">Yes</option></select></div>
+          <div><label>Children</label><select id="yKids"><option value="0">None</option><option value="1">One</option><option value="2">Two</option></select></div>
+          <div class="sum" id="ySum"></div>
+        </div>
       </div>
     </div>
-    <h3>Your dreams <span class="muted" style="letter-spacing:0;text-transform:none;font-weight:400">— pick three. They stay on screen all game.</span></h3>
-    <div class="chips" id="dreamChips"></div>
-    <h3>Your call</h3>
-    <div class="seg" id="callSeg"><button data-c="beat" class="on">I'll beat the ghost</button><button data-c="lose">The ghost will beat me</button></div>
-    <details class="more"><summary>More options — start age, two players, luck seed</summary>
-    <h3 id="ageHead">Start at what age?</h3>
-    <div class="seg" id="ageSeg">
-      <button data-a="22" class="on">22</button><button data-a="25">25</button><button data-a="30">30</button><button data-a="35">35</button><button data-a="40">40</button>
+
+    <div class="step hidden" data-s="2">
+      <h3>Pick three dreams <span class="muted" style="letter-spacing:0;text-transform:none;font-weight:400">— they stay on screen all game, won or lost</span></h3>
+      <div class="chips" id="dreamChips"></div>
+      <h3>Your call</h3>
+      <div class="seg" id="callSeg"><button data-c="beat" class="on">I'll beat the ghost</button><button data-c="lose">The ghost will beat me</button></div>
+      <div class="hint" style="margin-top:6px">The ghost saves steadily, insures itself and never panics. The ending will hold you to your call.</div>
     </div>
-    <div class="hint" id="ageHint" style="margin-top:6px">Starting later means a bigger salary, some savings and EPF already banked — in today's money, at today's prices. The early decisions arrive in your first few years.</div>
-    <h3 id="famHead">Family at the start</h3>
-    <div class="seg" id="famSeg"><button data-f="single">Single</button><button data-f="married">Married</button><button data-f="kid">Married, one child</button></div>
-    <div class="hint" id="famHint" style="margin-top:6px"></div>
-    <h3>How many players?</h3>
-    <div class="seg" id="modeSeg">
-      <button data-m="1" class="on">Solo</button>
-      <button data-m="2">Two players, same luck (take turns)</button>
+
+    <div class="step hidden" data-s="3">
+      <h3>Your name <span class="muted" style="letter-spacing:0;text-transform:none;font-weight:400">— optional, it appears in your story</span></h3>
+      <input id="nameIn" placeholder="Your name" aria-label="Your name" style="max-width:260px">
+      <h3>Starting line</h3>
+      <div class="panel recap" id="recap"></div>
+      <details class="more"><summary>Change start age, family, players or luck seed</summary>
+      <h3 id="ageHead">Start at what age?</h3>
+      <div class="seg" id="ageSeg">
+        <button data-a="22" class="on">22</button><button data-a="25">25</button><button data-a="30">30</button><button data-a="35">35</button><button data-a="40">40</button>
+      </div>
+      <div class="hint" id="ageHint" style="margin-top:6px">Starting later means a bigger salary, some savings and EPF already banked — in today's money, at today's prices. The early decisions arrive in your first few years.</div>
+      <h3 id="famHead">Family at the start</h3>
+      <div class="seg" id="famSeg"><button data-f="single">Single</button><button data-f="married">Married</button><button data-f="kid">Married, one child</button></div>
+      <div class="hint" id="famHint" style="margin-top:6px"></div>
+      <h3>How many players?</h3>
+      <div class="seg" id="modeSeg">
+        <button data-m="1" class="on">Solo</button>
+        <button data-m="2">Two players, same luck (take turns)</button>
+      </div>
+      <h3>Luck seed</h3>
+      <input id="seedIn" placeholder="Optional — same seed, same luck for everyone" aria-label="Luck seed" style="width:100%;max-width:360px">
+      </details>
     </div>
-    <h3>Luck seed</h3>
-    <input id="seedIn" placeholder="Optional — same seed, same luck for everyone" aria-label="Luck seed" style="width:100%;max-width:360px">
-    </details>
-    <div class="row startrow">
-      <input id="nameIn" placeholder="Your name" aria-label="Your name" style="width:150px">
-      <span style="margin-left:auto" class="row">
-        <button class="ghost hidden" id="btnResume">Continue</button>
-        <button class="primary" id="btnStart">Start my life →</button>
-      </span>
+
+    <div class="stepnav">
+      <button class="ghost hidden" id="btnBack">← Back</button>
+      <span class="muted" id="stepHint"></span>
+      <button class="primary" id="btnFwd">Next →</button>
+      <button class="primary hidden" id="btnStart">Start my life →</button>
     </div>
   </div>
 </section>
@@ -398,7 +460,7 @@
       <div class="tl-track"><i class="tl-fill" id="tlFill"></i><b class="tl-mark" id="tlRetire" data-l="retire"></b><b class="tl-dot" id="tlDot"></b></div>
       <div class="tl-labels"><span>22</span><span>85</span></div>
     </div>
-    <div class="agebox"><span id="turnName"></span><b id="age">22</b><small id="yearsLeft"></small></div>
+    <div class="agebox"><span id="turnName"></span><b id="age">22</b><small id="yearsLeft"></small><span class="mininw num" id="miniNw"></span></div>
   </header>
 
   <aside class="panel rail">
@@ -406,19 +468,24 @@
       <div class="big num" id="nw">₹0</div>
       <div class="sub">net worth · ghost <span id="ghostNw"></span></div>
     </div>
+    <div class="railhead">What you own</div>
     <div class="stats">
       <div class="stat"><span class="k" title="Savings account. Earns ~3%. This is what absorbs a bad year.">Cash</span><span class="v" id="cash"></span></div>
       <div class="stat"><span class="k" title="Equity funds + gold + FDs. Sold (and taxed) if cash runs out.">Investments</span><span class="v" id="inv"></span></div>
       <div class="stat"><span class="k" title="Locked until 60. Protected even in bankruptcy.">EPF + PPF + NPS</span><span class="v" id="locked"></span></div>
       <div class="stat"><span class="k" title="Market value of the flat you live in.">Home</span><span class="v" id="home"></span></div>
-      <div class="stat"><span class="k" title="Investment property, if you bought one.">Rental flat</span><span class="v" id="rental"></span></div>
+      <div class="stat" id="rentalRow"><span class="k" title="Investment property, if you bought one.">Rental flat</span><span class="v" id="rental"></span></div>
       <div class="stat"><span class="k" title="Every loan, from the education loan to the credit card.">Debt</span><span class="v neg" id="debt"></span></div>
+    </div>
+    <div class="railhead">Every year</div>
+    <div class="stats">
       <div class="stat"><span class="k" title="Your salary plus your partner's, before tax.">Household income</span><span class="v" id="salary"></span></div>
       <div class="stat"><span class="k" title="Living costs, kids, insurance, upkeep — before EMIs.">Yearly costs</span><span class="v" id="costs"></span></div>
       <div class="stat"><span class="k">Family</span><span class="v" id="family"></span></div>
-      <div class="stat" style="display:block"><div style="display:flex;justify-content:space-between"><span class="k" title="Months of costs you could cover from cash alone. 3–6 is the textbook.">Emergency fund</span><span class="v" id="ef"></span></div><div class="gauge" id="efGauge"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      <div class="stat wide" style="display:block"><div style="display:flex;justify-content:space-between"><span class="k" title="Months of costs you could cover from cash alone. 3–6 is the textbook.">Emergency fund</span><span class="v" id="ef"></span></div><div class="gauge" id="efGauge"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
     </div>
-    <div class="stat" style="display:block;border:0;padding-top:10px">
+    <div class="railhead">How you're doing</div>
+    <div class="stat" style="display:block;border:0;padding-top:2px">
       <div style="display:flex;justify-content:space-between"><span class="k" title="If you stopped working today: what your money earns ÷ what your life costs. 100% = free.">Financial freedom</span><span class="v" id="freeV"></span></div>
       <div class="bar free" id="freeBarWrap"><i id="freeBar"></i></div>
     </div>
@@ -512,7 +579,7 @@
     <div class="xticks"></div>
   </div>
 
-  <div class="panel log" id="log"></div>
+  <details class="panel logwrap"><summary>Everything that has happened</summary><div class="log" id="log"></div></details>
 </section>
 <div id="toasts" aria-live="polite" aria-atomic="false"></div>
 
@@ -1379,12 +1446,13 @@ function render() {
   $('tlFill').style.width = prog + '%'; $('tlDot').style.left = prog + '%'; $('tlRetire').style.left = (RETIRE_AGE - START_AGE) / (END_AGE - START_AGE) * 100 + '%';
   const nw = netWorth(s);
   tickMoney($('nw'), nw); $('nw').className = 'big num ' + (nw < 0 ? 'neg' : '');
+  $('miniNw').textContent = money(nw); $('miniNw').className = 'mininw num ' + (nw < 0 ? 'neg' : '');
   $('ghostNw').textContent = money(netWorth(G)) + (players.length > 1 ? ' · ' + players[1 - cp].name + ' ' + money(netWorth(players[1 - cp].s)) : '');
   const delta = (id, now, invert) => { const pr = p.prev && p.prev[id]; const dv = pr === undefined ? 0 : now - pr; $(id).innerHTML = money(now) + (Math.abs(dv) > 200 ? `<small class="d ${(invert ? -dv : dv) > 0 ? 'up' : 'dn'}">${dv > 0 ? '▲' : '▼'} ${money(Math.abs(dv))}</small>` : ''); };
   delta('cash', s.cash); delta('inv', s.equity + s.gold + s.fd);
   $('locked').textContent = s.retired ? 'paid out' : money(locked(s) + s.nps);
   $('home').textContent = s.house ? money(s.house) : 'renting';
-  $('rental').textContent = s.rentalFlat ? money(s.rentalFlat) : '—';
+  $('rental').textContent = s.rentalFlat ? money(s.rentalFlat) : '—'; $('rentalRow').classList.toggle('hidden', !s.rentalFlat);
   delta('debt', totalDebt(s), true); $('debt').className = 'v ' + (totalDebt(s) > 0 ? 'neg' : '');
   $('salary').textContent = s.retired ? money(s.pensionPay + s.annuity + (s.partTimeUntil > s.age ? s.salary * 0.4 : 0) + s.rentalFlat * 0.03 + s.sideIncome) + ' (retired)' : money(household(s) + s.sideIncome);
   const costs = s.retired ? retiredCosts(s) : yearlyCosts(s); $('costs').textContent = money(costs);
@@ -1517,22 +1585,25 @@ function resumeGame() {
 function refreshResume() {
   const d = loadSave(), b = $('btnResume');
   b.classList.toggle('hidden', !d);
-  if (d) b.textContent = 'Continue — ' + PERSONAS[d.personaId].name + ', age ' + d.players[d.cp].s.age;
+  if (d) b.textContent = '↩ Continue your ' + PERSONAS[d.personaId].name.toLowerCase() + ' — age ' + d.players[d.cp].s.age;
 }
 
 // ---------- chart ----------
 function drawChart(svg) {
   const W = 1000, H = 230, P = 12;
   const series = [...players.map((p, i) => ({ h: p.s.history, c: COLORS[i], w: 3, fill: i === 0 })), { h: G.history, c: '#8f97b3', w: 2, dash: '6 5' }, ...(prevLife ? [{ h: prevLife.history, c: '#5cc8e8', w: 2, dash: '2 5' }] : [])];
-  const all = series.flatMap(x => x.h).filter(v => v !== null);
-  const n = END_AGE - START_AGE + 1;
+  const all = series.flatMap(x => x.h).filter(v => v !== null && v !== undefined);
+  // the x-axis grows with the life lived, so an early chart is never a dot in the corner
+  let last = 0;
+  for (const se of series) for (let i = se.h.length - 1; i >= 0; i--) if (se.h[i] !== null && se.h[i] !== undefined) { last = Math.max(last, i); break; }
+  const n = [16, 24, 32, 40, 48, 56, END_AGE - START_AGE + 1].find(v => v >= last + 5) || END_AGE - START_AGE + 1;
   const lo = Math.min(0, ...all), hi = Math.max(10000, ...all) * 1.06;
   const x = i => P + i * (W - 2 * P) / (n - 1), y = v => H - P - (v - lo) * (H - 2 * P) / (hi - lo);
   const pts = h => { const out = []; h.forEach((v, i) => { if (v !== null) out.push([x(i), y(v), i, v]); }); return out; };
   const path = ps => ps.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ');
-  const grid = []; for (let a = START_AGE + 5; a < END_AGE; a += 5) grid.push(`<line x1="${x(a - START_AGE)}" x2="${x(a - START_AGE)}" y1="${P}" y2="${H - P}" stroke="#1b2237" stroke-width="1"/>`);
+  const grid = []; for (let a = START_AGE + 5; a < START_AGE + n; a += 5) grid.push(`<line x1="${x(a - START_AGE)}" x2="${x(a - START_AGE)}" y1="${P}" y2="${H - P}" stroke="#1b2237" stroke-width="1"/>`);
   let body = grid.join('') + `<line x1="${P}" x2="${W - P}" y1="${y(0)}" y2="${y(0)}" stroke="#33405f" stroke-width="1"/>
-    <line x1="${x(RETIRE_AGE - START_AGE)}" x2="${x(RETIRE_AGE - START_AGE)}" y1="${P}" y2="${H - P}" stroke="#33405f" stroke-width="1" stroke-dasharray="3 4"/>
+    ${RETIRE_AGE - START_AGE < n ? `<line x1="${x(RETIRE_AGE - START_AGE)}" x2="${x(RETIRE_AGE - START_AGE)}" y1="${P}" y2="${H - P}" stroke="#33405f" stroke-width="1" stroke-dasharray="3 4"/>` : ''}
     <defs><linearGradient id="gfill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f4c95d" stop-opacity=".28"/><stop offset="1" stop-color="#f4c95d" stop-opacity="0"/></linearGradient></defs>`;
   let endPt = null;
   for (const se of series.slice().reverse()) {
@@ -1547,7 +1618,7 @@ function drawChart(svg) {
   const el = box.querySelector('.endlab');
   if (el && endPt) { el.textContent = money(endPt[3]); el.style.left = (endPt[0] / W * 100) + '%'; el.style.top = (endPt[1] / H * 100) + '%'; el.style.display = ''; } else if (el) el.style.display = 'none';
   const xt = box.nextElementSibling;
-  if (xt && xt.classList.contains('xticks')) { const t = []; for (let a = START_AGE; a <= END_AGE; a += 9) t.push(`<span>${a}</span>`); xt.innerHTML = t.join(''); }
+  if (xt && xt.classList.contains('xticks')) { const t = []; for (let k = 0; k < 5; k++) t.push(`<span>${START_AGE + Math.round((n - 1) * k / 4)}</span>`); xt.innerHTML = t.join(''); }
   const tip = box.querySelector('.tip');
   if (tip && !box._hover) {
     box._hover = true;
@@ -1831,7 +1902,7 @@ function endGame() {
   $('btnAgain').onclick = () => startGame(false);
   $('end').querySelectorAll('.rewind button').forEach(b => b.onclick = () => rewindTo(+b.dataset.age));
   $('btnReplay').onclick = () => startGame(true);
-  $('btnMenu').onclick = () => { $('end').classList.add('hidden'); $('start').classList.remove('hidden'); window.scrollTo(0, 0); };
+  $('btnMenu').onclick = () => { $('end').classList.add('hidden'); $('start').classList.remove('hidden'); setStep(1); };
   $('game').classList.add('hidden'); $('end').classList.remove('hidden');
   drawChart($('chartEndSvg'));
   window.scrollTo(0, 0);
@@ -1854,6 +1925,39 @@ function refreshFamily() {
 $('famSeg').querySelectorAll('button').forEach(b => b.onclick = () => { if (b.disabled) return; familySel = b.dataset.f; refreshFamily(); });
 refreshFamily();
 $('ageSeg').querySelectorAll('button').forEach(b => b.onclick = () => setStartAge(+b.dataset.a));
+// ---- the start screen is three questions, one at a time ----
+let step = 1;
+function famLabel() {
+  const P = PERSONAS[personaId];
+  if (P.custom) return 'from your numbers';
+  if (P.kids) return 'single, with a two-year-old';
+  const f = familySel || (startAgeSel >= 30 ? 'kid' : startAgeSel >= 26 ? 'married' : 'single');
+  return f === 'kid' ? 'married, one child' : f === 'married' ? 'married' : 'single';
+}
+function refreshRecap() {
+  const P = PERSONAS[personaId], age = P.custom ? P.startAge : startAgeSel;
+  const row = (k, v) => `<div class="stat"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+  $('recap').innerHTML = row('You', P.name) + row('Start', `age ${age}, ${famLabel()}`)
+    + row('Dreams', chosenDreams.length ? chosenDreams.map(id => DREAMS[id].name).join(' · ') : 'none picked')
+    + row('Your call', myCall === 'beat' ? "I'll beat the ghost" : 'The ghost will beat me')
+    + (mode === 2 ? row('Players', 'Two, taking turns on the same luck') : '');
+}
+function setStep(n) {
+  step = Math.max(1, Math.min(3, n));
+  document.querySelectorAll('#start .step').forEach(el => el.classList.toggle('hidden', +el.dataset.s !== step));
+  $('stepBar').querySelectorAll('li').forEach(el => { const k = +el.dataset.s; el.classList.toggle('on', k === step); el.classList.toggle('done', k < step); });
+  $('btnBack').classList.toggle('hidden', step === 1);
+  $('btnFwd').classList.toggle('hidden', step === 3);
+  $('btnStart').classList.toggle('hidden', step !== 3);
+  if (step === 2) refreshChips();
+  if (step === 3) { refreshYou(); refreshFamily(); refreshRecap(); }
+  $('stepHint').textContent = step === 1 ? 'Every cost, card and crash scales to the life you pick.'
+    : step === 2 ? chosenDreams.length + ' of 3 dreams chosen' : 'You can change any of this before you start.';
+  window.scrollTo(0, 0);
+}
+$('btnFwd').onclick = () => setStep(step + 1);
+$('btnBack').onclick = () => setStep(step - 1);
+$('stepBar').onclick = e => { const li = e.target.closest('li'); if (li && +li.dataset.s < step) setStep(+li.dataset.s); };
 $('btnStart').onclick = () => { clearSave(); startGame(false); };
 $('btnResume').onclick = resumeGame;
 $('btnNext').onclick = nextYear;
@@ -1876,7 +1980,7 @@ document.addEventListener('keydown', e => {
 });
 $('dreamChips').innerHTML = Object.entries(DREAMS).map(([id, d]) => `<button data-d="${id}" class="${chosenDreams.includes(id) ? 'on' : ''}">${d.name}</button>`).join('');
 function refreshChips() { $('dreamChips').querySelectorAll('button').forEach(b => { const on = chosenDreams.includes(b.dataset.d); b.classList.toggle('on', on); b.disabled = !on && chosenDreams.length >= 3; }); }
-$('dreamChips').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const id = b.dataset.d; chosenDreams = chosenDreams.includes(id) ? chosenDreams.filter(x => x !== id) : [...chosenDreams, id]; refreshChips(); };
+$('dreamChips').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const id = b.dataset.d; chosenDreams = chosenDreams.includes(id) ? chosenDreams.filter(x => x !== id) : [...chosenDreams, id]; refreshChips(); $('stepHint').textContent = chosenDreams.length + ' of 3 dreams chosen'; };
 $('callSeg').querySelectorAll('button').forEach(b => b.onclick = () => { myCall = b.dataset.c; $('callSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
 function refreshYou() {
   const on = personaId === 'you'; $('youForm').classList.toggle('hidden', !on); $('ageSeg').classList.toggle('hidden', on); $('ageHead').classList.toggle('hidden', on); $('ageHint').classList.toggle('hidden', on);
@@ -1885,6 +1989,11 @@ function refreshYou() {
 ['yAge', 'ySal', 'ySav', 'yLoan', 'yMar', 'yKids'].forEach(id => $(id).oninput = refreshYou);
 const _personaClick = $('personas').onclick; $('personas').onclick = e => { _personaClick(e); refreshYou(); };
 refreshResume();
+setStep(1);
+document.addEventListener('keydown', e => {
+  if ($('start').classList.contains('hidden') || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === 'Enter') { e.preventDefault(); step === 3 ? $('btnStart').click() : setStep(step + 1); }
+});
 }
 </script>
 </body>

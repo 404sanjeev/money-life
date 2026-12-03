@@ -110,7 +110,7 @@ function scenario(name, persona, startAge, policy, expect) {
 }
 
 scenario('grad · textbook', 'grad', 22, 'sensible', { good: [0.7, 1], broke: [0, 0.1] });
-scenario('grad · normal family', 'grad', 22, 'family', { bad: [0.1, 0.9] });
+scenario('grad · normal family', 'grad', 22, 'family', { bad: [0.5, 1] });
 scenario('grad · careful, two kids', 'grad', 22, 'careful', { good: [0.3, 1], broke: [0, 0.5] });
 scenario('grad · lavish yolo', 'grad', 22, 'yolo', { bad: [0.7, 1] });
 scenario('grad · frugal early-retire', 'grad', 22, 'early', { early: [0.3, 1], broke: [0, 0.4] });
