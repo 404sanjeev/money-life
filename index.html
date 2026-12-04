@@ -260,9 +260,16 @@
   .tabs button.on { color: var(--gold); border-bottom-color: var(--gold); }
   .tabpane { display: flex; flex-direction: column; gap: 16px; }
   .numgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
-  .endrow { padding-top: 8px; border-top: 1px solid var(--line); }
-  @media (max-width: 800px) { .numgrid { grid-template-columns: 1fr; } }
+  .endrow { padding-top: 8px; border-top: 1px solid var(--line); align-items: center; }
+  .seedline { font-size: 12.5px; margin-left: auto; font-variant-numeric: tabular-nums; }
+  .seedline b { color: var(--text); font-weight: 600; }
+  .numsec + .numsec { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .numsec h4, .decade { margin: 0 0 2px; font: 700 11px/1.5 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+  .decade { margin: 16px 0 7px; }
+  .decade:first-of-type { margin-top: 2px; }
+  @media (max-width: 800px) { .numgrid { grid-template-columns: 1fr; } .seedline { margin: 2px 0 0; flex: 1 0 100%; } }
   .badge .new { float: right; font: 700 12px/1 var(--body); letter-spacing: .1em; color: var(--gold-ink); background: var(--gold); border-radius: 999px; padding: 3px 6px; }
+  .story p:first-of-type { overflow: hidden; }
   .story p:first-of-type::first-letter { font-family: var(--display); font-size: 3.1em; font-weight: 700; float: left; line-height: .85; margin: 4px 8px 0 0; color: var(--gold); }
   .diff div { padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 14px; } .diff div:last-child { border-bottom: 0; }
   .rewind { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
@@ -344,7 +351,7 @@
     .timeline { grid-column: 1 / -1; order: 3; padding-top: 12px; }
     .rail { position: static; }
     #game { display: flex; flex-direction: column; }
-    .topbar { order: 1; } .main { order: 2; } .rail { order: 3; } .chartwrap { order: 4; } .logwrap { order: 5; }
+    #game > .topbar { order: 1; } #game > .main { order: 2; } #game > .rail { order: 3; } #game > .chartwrap { order: 4; } #game > .logwrap { order: 5; }
     .topbar { grid-template-columns: 1fr auto; align-items: start; }
     .agebox b { font-size: 30px; }
     .mininw { display: block; font-size: 15px; font-weight: 700; margin-top: 2px; }
@@ -1521,7 +1528,7 @@ function nextYear() {
   const nwBefore = netWorth(s), debtBefore = totalDebt(s);
   if (p.pendingCard) {
     const c = p.pendingCard, vars = c.vars ? c.vars(s) : {};
-    p.decisions.push({ age: s.age, key: c.key, id: c.id, opt: p.pickedOpt, label: fill(c.opts[p.pickedOpt].label, vars) });
+    p.decisions.push({ age: s.age, key: c.key, id: c.id, opt: p.pickedOpt, label: fill(c.opts[p.pickedOpt].label, vars), title: fill(c.title, vars) });
     const m = applyCard(s, c, p.pickedOpt, d); if (m) p.log.push({ age: s.age, t: m, k: 'choice' });
     const why = c.id === 'crash' && s.retired ? 'In retirement a crash hurts because you are selling into it. The defence is a cash buffer of two to three years of costs, so equity is never sold at the bottom — hold, and draw from cash.' : WHY[c.id];
     p.lastWhy = why ? { title: fill(c.title, vars), why, pick: fill(c.opts[p.pickedOpt].label, vars) } : null;
@@ -1819,6 +1826,7 @@ function downloadCard(p, ev) {
 
 // ---------- ending ----------
 function endGame() {
+  $('toasts').innerHTML = '';
   const evs = players.map(evaluate);
   const dreamPanel = (p, ev) => {
     const dn = (p.dreams || []).filter(id => p.dreamState[id] === true).length, callRight = (p.call === 'beat') === (ev.nw >= ev.gnw);
@@ -1826,9 +1834,9 @@ function endGame() {
       <p class="muted" style="margin:10px 0 0">Your call at the start: <b style="color:var(--text)">${p.call === 'beat' ? "I'll beat the ghost" : 'The ghost will beat me'}</b>. ${callRight ? 'You were right.' : 'You were wrong — ' + (ev.nw >= ev.gnw ? 'you beat it.' : 'it beat you.')}</p></div>` : '';
   };
   const tabs = { result: '', story: '', lessons: '', rewind: '' };
+  const chartHTML = `<div class="panel chartwrap"><div class="legend">${players.map((p, i) => `<span><i style="background:${COLORS[i]}"></i>${p.name}</span>`).join('')}<span><i style="background:var(--ghostc)"></i>Ghost</span>${prevLife ? '<span><i style="background:var(--teal)"></i>Earlier life</span>' : ''}</div><div class="chartbox"><svg id="chartEndSvg" viewBox="0 0 1000 230" preserveAspectRatio="none"></svg><div class="ylab"></div><div class="endlab"></div><div class="tip hidden"></div></div><div class="xticks"></div></div>`;
 
   // ---- result ----
-  tabs.result += `<div class="sharerow"><span class="muted">Seed <b class="num" style="color:var(--text)">${seed}</b> — same seed, same luck.</span></div>`;
   if (players.length > 1) {
     const [a, b] = players, [ea, eb] = evs;
     const row = (k, f) => `<tr><td>${k}</td><td style="color:${COLORS[0]}">${f(ea, a)}</td><td style="color:${COLORS[1]}">${f(eb, b)}</td><td class="muted">${f({ nw: netWorth(G), corpus: (G.at60 || {}).corpus || 0, ready: (G.at60 || {}).ready ?? null, letter: '', happy: G.happy }, { s: G })}</td></tr>`;
@@ -1841,6 +1849,7 @@ function endGame() {
     for (let i = 1; i < ha.length; i++) { if (ha[i] === null || hb[i] === null || ha[i - 1] === null) continue; const g = Math.abs((ha[i] - hb[i]) - (ha[i - 1] - hb[i - 1])); if (g > swing.v) swing = { i, v: g }; }
     tabs.result += `<div class="panel diff"><h3 class="eyebrow">Where your lives diverged</h3>${diffs.length ? diffs.join('') : '<div class="muted">You made every decision the same way — the gap is pure habits.</div>'}
       ${swing.i > 0 ? `<p class="muted">The biggest single-year swing between you was at age ${START_AGE + swing.i - 1}: the gap moved by ${money(swing.v)}.</p>` : ''}</div>`;
+    tabs.result += chartHTML;
   }
   if (players.length === 1 && prevLife) {
     const ev = evs[0], better = ev.nw > prevLife.nw;
@@ -1853,45 +1862,52 @@ function endGame() {
     updateDreams(p);
     tabs.result += `<div class="panel grade"><div class="letter" style="color:${GRADE_COLOR[ev.letter]}">${ev.letter}</div><div><h2 style="color:${players.length > 1 ? COLORS[i] : 'inherit'}">${players.length > 1 ? p.name + ' — ' : ''}${ev.title}</h2>
       <div class="muted">At ${p.s.retiredAt || RETIRE_AGE} you ${p.s.retiredAt && p.s.retiredAt < RETIRE_AGE ? 'retired early with' : 'had'} ${money(ev.at60.nw)} and a corpus covering ${pct(ev.ready)} of costs. At ${p.s.dead || 85} there is ${money(ev.nw)} left — ${money(ev.real)} in age-22 money. The ghost, with the same luck, has ${money(ev.gnw)}.</div></div></div>`;
+    if (players.length === 1) tabs.result += chartHTML;
     tabs.result += dreamPanel(p, ev);
-    tabs.result += `<div class="panel"><h3 class="eyebrow">The numbers</h3><div class="numgrid">
+    tabs.result += `<div class="panel"><h3 class="eyebrow">The numbers</h3><div class="numsec"><h4>At retirement</h4><div class="numgrid">
           <div class="stat"><span class="k">Retired at</span><span class="v">${p.s.retiredAt || '—'}</span></div>
           <div class="stat"><span class="k">Net worth then</span><span class="v">${money(ev.at60.nw)}</span></div>
           <div class="stat"><span class="k">Corpus then</span><span class="v">${money(ev.corpus)}</span></div>
           <div class="stat"><span class="k">Readiness then</span><span class="v ${ev.ready >= 1 ? 'pos' : ev.ready >= .7 ? 'warn' : 'neg'}">${pct(ev.ready)} of costs</span></div>
           ${ev.pension ? `<div class="stat"><span class="k">Pension</span><span class="v">${money(ev.pension)}/yr</span></div>` : ''}
           ${p.s.annuity ? `<div class="stat"><span class="k">Annuity</span><span class="v">${money(p.s.annuity)}/yr, fixed</span></div>` : ''}
+        </div></div><div class="numsec"><h4>At the end</h4><div class="numgrid">
           <div class="stat"><span class="k">Lived to</span><span class="v">${p.s.dead || END_AGE}</span></div>
           <div class="stat"><span class="k">Health at the end</span><span class="v">${Math.round(p.s.health)} / 100</span></div>
           <div class="stat"><span class="k">Money ran out</span><span class="v ${p.s.brokeAt ? 'neg' : 'pos'}">${p.s.brokeAt ? 'at ' + p.s.brokeAt : 'never'}</span></div>
           <div class="stat"><span class="k">Estate left</span><span class="v">${money(ev.nw)}</span></div>
           <div class="stat"><span class="k">Property at the end</span><span class="v">${(p.s.house || p.s.rentalFlat) ? money(p.s.house + p.s.rentalFlat) : '—'}</span></div>
-          <div class="stat"><span class="k">Income tax, lifetime</span><span class="v">${money(p.s.taxPaid)}${p.s.taxSaved > 0 ? ' (saved ' + money(p.s.taxSaved) + ')' : ''}</span></div>
+        </div></div><div class="numsec"><h4>Across the whole life</h4><div class="numgrid">
+          <div class="stat"><span class="k">Income tax paid</span><span class="v">${money(p.s.taxPaid)}${p.s.taxSaved > 0 ? '<span class="d">saved ' + money(p.s.taxSaved) + ' with 80C and NPS</span>' : ''}</span></div>
           <div class="stat"><span class="k">Life satisfaction</span><span class="v">${Math.round(p.s.happy)} / 100</span></div>
-        </div></div>`;
+        </div></div></div>`;
     const ach = achievementsFor(p, ev);
+    const badge = (a, g) => `<div class="badge ${g ? 'got' : ''} ${ach.fresh.includes(a.id) ? 'fresh' : ''}"><b>${ach.fresh.includes(a.id) ? '<span class="new">NEW</span>' : ''}<i aria-hidden="true">${g ? '✓' : ''}</i>${a.name}</b><small>${a.desc}</small></div>`;
+    const missed = ACHIEVEMENTS.filter(a => !ach.got.includes(a));
     tabs.result += `<div class="panel"><h3 class="eyebrow">Achievements <span style="font-weight:400;letter-spacing:0;text-transform:none">· ${ach.got.length} this life${players.length === 1 ? ', ' + ach.collected + '/' + ach.total + ' all time' : ''}</span></h3>
-      <div class="badges">${ACHIEVEMENTS.map(a => { const g = ach.got.includes(a); return `<div class="badge ${g ? 'got' : ''} ${ach.fresh.includes(a.id) ? 'fresh' : ''}"><b>${ach.fresh.includes(a.id) ? '<span class="new">NEW</span>' : ''}<i aria-hidden="true">${g ? '✓' : ''}</i>${a.name}</b><small>${a.desc}</small></div>`; }).join('')}</div></div>`;
+      ${ach.got.length ? `<div class="badges">${ach.got.map(a => badge(a, true)).join('')}</div>` : `<div class="muted">None this life — all ${ACHIEVEMENTS.length} are still there to go for.</div>`}
+      ${missed.length ? `<details class="more"><summary>The ${missed.length} you did not get</summary><div class="badges" style="margin-top:8px">${missed.map(a => badge(a, false)).join('')}</div></details>` : ''}</div>`;
     // ---- story ----
-    tabs.story += `<div class="panel story"><h3>The story of ${players.length > 1 ? p.name + "'s" : 'your'} life</h3>${story.map(t => `<p>${t}</p>`).join('')}
+    tabs.story += `<div class="panel story"><h3>The story of ${players.length > 1 ? p.name + "'s" : 'your'} life</h3>${story.map((t, ix) => `<p>${ix ? t.replace(/^([^:]{3,44}:)/, '<b>$1</b>') : t}</p>`).join('')}
       <div class="row" style="margin-top:12px"><button class="ghost" id="copy${i}">Copy story</button> <button class="ghost" id="card${i}">Result card (PNG)</button></div></div>`;
     p.storyText = story.join('\n\n');
     // ---- lessons: five that matter most, the rest on request ----
     const les = lessonsFor(p, ev), top = les.slice(0, 5), rest = les.slice(5);
     tabs.lessons += `<div class="panel"><h3 class="eyebrow">${players.length > 1 ? p.name + ' — what' : 'What'} this life taught you</h3>${top.join('')}${rest.length ? `<div class="hidden" id="more${i}">${rest.join('')}</div><button class="ghost" style="margin-top:8px" id="moreBtn${i}">Show ${rest.length} more</button>` : ''}</div>`;
   });
-  tabs.result += `<div class="panel chartwrap"><div class="legend">${players.map((p, i) => `<span><i style="background:${COLORS[i]}"></i>${p.name}</span>`).join('')}<span><i style="background:var(--ghostc)"></i>Ghost</span>${prevLife ? '<span><i style="background:var(--teal)"></i>Earlier life</span>' : ''}</div><div class="chartbox"><svg id="chartEndSvg" viewBox="0 0 1000 230" preserveAspectRatio="none"></svg><div class="ylab"></div><div class="endlab"></div><div class="tip hidden"></div></div><div class="xticks"></div></div>`;
   // ---- rewind ----
   if (players.length === 1) {
-    const p = players[0], list = p.decisions.filter(d => snapshots[d.age]).slice().reverse();
-    tabs.rewind = `<div class="panel"><h3 class="eyebrow">Rewind — live it differently</h3><p class="muted" style="margin:0 0 10px">Go back to any decision. The luck stays exactly the same; only your choices from that point change. Your earlier life stays on the chart.</p>
-      <div class="rewind">${list.map(d => `<button class="ghost" data-age="${d.age}"><b>${d.age}</b> ${d.label}<small>${(CARDS.find(c => c.id === d.id) || { title: d.id }).title.replace(/\{.*?\}/g, '').replace(/^\s*$/, d.id)}</small></button>`).join('')}</div></div>`;
+    const p = players[0], list = p.decisions.filter(d => snapshots[d.age]);
+    const bands = [[0, 29, 'Your twenties'], [30, 39, 'Your thirties'], [40, 49, 'Your forties'], [50, 59, 'Your fifties'], [60, 69, 'Your sixties'], [70, 999, 'Seventy and after']];
+    const tile = d => `<button class="ghost" data-age="${d.age}"><b>${d.age}</b> ${d.title || (CARDS.find(c => c.id === d.id) || { title: d.id }).title.replace(/\{.*?\}/g, '').trim() || d.id}<small>You chose: ${d.label}</small></button>`;
+    const body = bands.map(([a, b, nm]) => { const g = list.filter(d => d.age >= a && d.age <= b); return g.length ? `<h4 class="decade">${nm}</h4><div class="rewind">${g.map(tile).join('')}</div>` : ''; }).join('');
+    tabs.rewind = `<div class="panel"><h3 class="eyebrow">Rewind — live it differently</h3><p class="muted" style="margin:0 0 10px">Go back to any decision and play on from there. The luck stays exactly the same, so the only thing that changes is what you do — and your earlier life stays on the chart to compare against. The further back you go, the more compounding you get to change.</p>${body}</div>`;
   }
 
   const names = { result: 'Result', story: 'Story', lessons: 'Lessons', rewind: 'Rewind' };
   const html = `<div class="tabs" id="endTabs">${Object.keys(tabs).filter(k => tabs[k]).map((k, i) => `<button data-t="${k}" class="${i === 0 ? 'on' : ''}">${names[k]}</button>`).join('')}</div>
     ${Object.keys(tabs).filter(k => tabs[k]).map((k, i) => `<div class="tabpane ${i === 0 ? '' : 'hidden'}" data-pane="${k}">${tabs[k]}</div>`).join('')}
-    <div class="row endrow"><button class="primary" id="btnAgain">Live again (new luck)</button><button class="ghost" id="btnReplay">Replay with the same luck</button><button class="ghost" id="btnMenu">Change who you are</button></div>`;
+    <div class="row endrow"><button class="primary" id="btnAgain">Live again (new luck)</button><button class="ghost" id="btnReplay">Replay with the same luck</button><button class="ghost" id="btnMenu">Change who you are</button><span class="muted seedline">Luck seed <b>${seed}</b></span></div>`;
   $('end').innerHTML = html;
   $('endTabs').querySelectorAll('button').forEach(b => b.onclick = () => { $('endTabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); $('end').querySelectorAll('.tabpane').forEach(pn => pn.classList.toggle('hidden', pn.dataset.pane !== b.dataset.t)); window.scrollTo(0, 0); });
   players.forEach((p, i) => {
