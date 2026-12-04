@@ -200,8 +200,13 @@
   .grade .letter { font-family: var(--display); font-size: 96px; font-weight: 900; line-height: 1; width: 132px; text-align: center; border-radius: 18px; background: var(--panel2); padding: 12px 0; flex-shrink: 0; }
   .grade h2 { margin: 0 0 6px; font-size: 28px; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .lesson { border-left: 3px solid var(--warn); padding: 8px 12px; margin: 8px 0; background: var(--panel2); border-radius: 0 10px 10px 0; font-size: 14px; }
+  .lesson { border-left: 3px solid var(--warn); padding: 9px 13px; margin: 7px 0; background: var(--panel2); border-radius: 0 10px 10px 0; font-size: 14px; line-height: 1.55; display: flex; gap: 10px; align-items: flex-start; }
+  .lesson i { font-style: normal; font-weight: 800; font-size: 11px; width: 18px; height: 18px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; margin-top: 2px; background: var(--warn); color: #2a1400; }
   .lesson.good { border-color: var(--pos); }
+  .lesson.good i { background: var(--pos); color: #04281a; }
+  .lesshead { margin: 18px 0 8px; font: 700 11px/1.5 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--warn); }
+  .lesshead.win { color: var(--pos); }
+  .more .lesson:first-of-type { margin-top: 10px; }
   .cmp { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
   .cmp th, .cmp td { text-align: left; padding: 7px 10px; border-bottom: 1px dashed var(--line); }
   .cmp td:first-child { color: var(--muted); }
@@ -1664,59 +1669,61 @@ const GRADE_COLOR = { S: 'var(--happy)', A: 'var(--pos)', B: 'var(--teal)', C: '
 function lessonsFor(p, ev) {
   const s = p.s, nw = ev.nw, gnw = ev.gnw, les = [];
   const logText = p.log.map(e => e.t).join('\n');
-  const good = t => les.push(`<div class="lesson good">✅ ${t}</div>`), bad = t => les.push(`<div class="lesson">⚠️ ${t}</div>`);
-  if (s.bankruptcies) bad(`You went bankrupt ${s.bankruptcies > 1 ? s.bankruptcies + ' times' : 'once'}. It always starts small: a deficit year, a card balance, then 24% interest doing the rest.`);
-  if (/credit card|on credit/.test(logText)) bad('You borrowed at 24% at least once. A balance at that rate doubles in about 3 years. An emergency fund of 3–6 months of costs is what stops it.');
-  else good('You never fell into credit-card debt. That one habit is worth more than any stock pick.');
-  if (/no insurance/.test(logText)) bad('An uninsured hospital bill hit you. Insurance is not an investment; it is a bet you want to lose cheaply.');
-  if (/Panic-sold/.test(logText)) bad('You sold after a crash. Crashes are when equity is on sale; selling then locks in the loss and misses the recovery.');
-  if (/Bought the dip/.test(logText)) good('You bought during a crash. That is where most long-term returns actually come from.');
-  if (/3%-fee adviser/.test(logText)) bad('A 3% fee sounds small. Over decades it eats roughly half your final portfolio.');
-  if (/coin went to zero\. (Money gone|You borrowed)/.test(logText)) bad('The crypto tip went to zero. Anything that promises 4× can also do ÷∞. Only bet what you can afford to lose.');
-  if (/9% loan/.test(logText)) bad('A new car on a 9% loan is a depreciating asset financed at a rate that beats most investments. Used-for-cash wins on money; the new car wins on feelings.');
-  if (!s.c80 || s.taxSaved < 1000) bad('You barely used 80C. That is tax you paid that the government offered to let you keep — for money you would invest anyway.');
-  else good(`80C saved you ${money(s.taxSaved)} in tax over your life, and the PPF corpus it built by 60 was ${money(s.ppfAt60 || s.ppf)}.`);
-  if ((s.epfAt60 || s.epf) > 0) good(`EPF quietly built ${money(s.epfAt60 || s.epf)} by 60 without you ever seeing the money. Automatic, invisible investing is the most reliable kind.`);
-  if (ev.pension) good(`Your pension pays ${money(ev.pension)}/yr for life — the one retirement asset you can't outlive.`);
-  if (s.investPct < 40) bad('You kept most of your surplus in a savings account. At 3% interest and 3% inflation, that money never grew at all.');
-  if (s.equityPct <= 20) bad('Almost no equity for a decades-long horizon. FDs and gold feel safe, but they barely beat inflation; equity is what compounds.');
-  if (s.goldPct >= 50) bad('Half your portfolio in gold. Gold is a hedge, not an engine — it has no earnings and no dividends.');
+  // weight = how much this mattered to the life, 0-100. The tab leads with the heaviest.
+  const good = (w, t) => les.push({ k: 'good', w, t }), bad = (w, t) => les.push({ k: 'bad', w, t });
+  let glided = false;
+  if (s.bankruptcies) bad(96, `You went bankrupt ${s.bankruptcies > 1 ? s.bankruptcies + ' times' : 'once'}. It always starts small: a deficit year, a card balance, then 24% interest doing the rest.`);
+  if (/credit card|on credit/.test(logText)) bad(82, 'You borrowed at 24% at least once. A balance at that rate doubles in about 3 years. An emergency fund of 3\u20136 months of costs is what stops it.');
+  else good(56, 'You never fell into credit-card debt. That one habit is worth more than any stock pick.');
+  if (/no insurance/.test(logText)) bad(70, 'An uninsured hospital bill hit you. Insurance is not an investment; it is a bet you want to lose cheaply.');
+  if (/Panic-sold/.test(logText)) bad(79, 'You sold after a crash. Crashes are when equity is on sale; selling then locks in the loss and misses the recovery.');
+  if (/Bought the dip/.test(logText)) good(62, 'You bought during a crash. That is where most long-term returns actually come from.');
+  if (/3%-fee adviser/.test(logText)) bad(72, 'A 3% fee sounds small. Over decades it eats roughly half your final portfolio.');
+  if (/coin went to zero\. (Money gone|You borrowed)/.test(logText)) bad(60, 'The crypto tip went to zero. Anything that promises 4\u00d7 can also do \u00f7\u221e. Only bet what you can afford to lose.');
+  if (/9% loan/.test(logText)) bad(44, 'A new car on a 9% loan is a depreciating asset financed at a rate that beats most investments. Used-for-cash wins on money; the new car wins on feelings.');
+  if (!s.c80 || s.taxSaved < 1000) bad(58, 'You barely used 80C. That is tax you paid that the government offered to let you keep \u2014 for money you would invest anyway.');
+  else good(50, `80C saved you ${money(s.taxSaved)} in tax over your life, and the PPF corpus it built by 60 was ${money(s.ppfAt60 || s.ppf)}.`);
+  if ((s.epfAt60 || s.epf) > 0) good(52, `EPF quietly built ${money(s.epfAt60 || s.epf)} by 60 without you ever seeing the money. Automatic, invisible investing is the most reliable kind.`);
+  if (ev.pension) good(60, `Your pension pays ${money(ev.pension)}/yr for life \u2014 the one retirement asset you can't outlive.`);
+  if (s.investPct < 40) bad(75, 'You kept most of your surplus in a savings account. At 3% interest against 5% inflation, that money lost about 2% of its value every year you held it.');
+  if (s.equityPct <= 20) bad(77, 'Almost no equity for a decades-long horizon. An FD at 6.5% clears 5% inflation by a point and a half; equity at 13% clears it by eight. Over forty years that gap is most of the corpus.');
+  if (s.goldPct >= 50) bad(63, 'Half your portfolio in gold. Gold is a hedge, not an engine \u2014 it has no earnings and no dividends.');
   const at = 45, nwAt = s.history[at - START_AGE];
-  if (/Skipped term insurance/.test(logText) && s.kids.length) bad(`No term cover with a family. Had you died at ${at}, your family would have been left with ${money(nwAt)} and a lifetime of expenses.`);
-  else if (s.termCover && s.kids.length) good(`Term cover, with a family. Had you died at ${at}, your family would have had ${money(nwAt + TERM_COVER)} — the cover would have been most of it.`);
-  if (/rental flat/.test(logText) && s.rentalFlat) good(`The rental flat is worth ${money(s.rentalFlat)}${s.debts.rental > 0 ? ' with ' + money(s.debts.rental) + ' still owed' : ''}. Leverage worked — this time. Yield was only 3%; appreciation did the rest.`);
-  if (/education loan for your child/.test(logText)) bad('You borrowed at 9% for your child\'s college at the peak of your earning years. Starting a college fund at birth would have cost a fraction.');
-  if (/own education loan/.test(logText)) bad('Your child started life in debt, like you did. Not wrong — but note it was avoidable with an SIP started at their birth.');
-  if (/grand wedding/.test(logText)) bad('A grand wedding in your late fifties came straight out of your retirement corpus. Nobody remembers the buffet; everybody remembers being broke at 65.');
-  if (/Downsized/.test(logText)) good('You unlocked home equity by downsizing. A big house is a fine place to live and a terrible place to keep retirement money.');
-  if (gnw > nw * 1.5) bad(`The ghost beat you by ${money(gnw - nw)}. Same salary, same luck — the difference is entirely habits and decisions.`);
-  else if (nw >= gnw) good(`You beat the textbook plan by ${money(nw - gnw)}. Some of that is skill, some is nerve. Both count.`);
-  if (s.happy >= 70) good('You ended up genuinely happy. Money is a tool, not the score.');
-  if (s.happy < 35) bad('You ended up unhappy. Frugality that makes life joyless is its own kind of debt.');
-  if (/chit organiser has vanished/.test(logText)) bad('The chit fund paid you for three years — with your own money — and then vanished. The payouts are the bait. Unregulated schemes that "always pay" always pay until they don\'t.');
-  if (/RBI has shut/.test(logText)) bad('The 15% cooperative bank collapsed. Deposit insurance covers only ₹5 L per bank; the extra 8.5% was the price of the risk, and you paid it.');
-  if (/starter kit is in a cupboard/.test(logText)) bad('The MLM starter kit. Small money, but the pattern matters: if the product is recruiting, you are the product.');
-  if (s.ltcg > 0) (s.ltcg > (s.epfAt60 || 1) * 0.1 ? bad : good)(`You paid ${money(s.ltcg)} in capital gains tax over your life${/Panic-sold/.test(logText) ? ' — a good chunk of it from panic-selling.' : '. Every sale is a taxable event; the cheapest strategy is to not sell.'}`);
-  if (s.npsAt60 > 0) good(`NPS built ${money(s.npsAt60)} by 60 on top of EPF, with an extra tax deduction every year. 40% of it became a lifelong annuity.`);
-  if (s.gratuity > 0) good(`Gratuity paid ${money(s.gratuity)} at 60 for ${s.tenure} years of loyalty. Job-hopping would likely have paid more — but this was free.`);
-  if (/Hopped jobs/.test(logText)) { const n = (logText.match(/Hopped jobs/g) || []).length; good(`You hopped jobs ${n} time${n > 1 ? 's' : ''} for +18% each. Over a career, switching usually beats loyalty — the gratuity you gave up was small next to the compounding raises.`); }
-  if (/personal loan to get through the layoff/.test(logText)) bad('A 14% personal loan bridged the layoff. Cheaper than a credit card, dearer than an emergency fund would have been.');
-  if (/Borrowed from family/.test(logText)) bad('You borrowed from family during a layoff. Interest-free, but not cost-free — you paid in pride and they paid in worry.');
-  if (/Started supporting your parents/.test(logText)) good('You supported your parents for over fifteen years. It cost real money and it is the reason you could look at yourself in the mirror.');
-  if (s.brokeAt) bad(`You ran out at ${s.brokeAt}. At 60 your corpus covered ${pct(ev.ready)} of costs; ${ev.ready >= 1 ? 'that looked fine — but medical costs rise faster than inflation, and a bad market early in retirement drains a corpus you are also drawing from.' : 'that was never going to stretch 25 years.'}`);
-  else good(`Your money lasted all 25 years of retirement and you left ${money(nw)} behind. ${ev.ready >= 1.5 ? 'You could have spent more along the way.' : 'That was well managed.'}`);
-  if (s.annuity) bad(`Your annuity paid ${money(s.annuity)}/yr at 60 and still ${money(s.annuity)}/yr at 85 — by then it bought less than half as much. Fixed payouts and inflation are enemies.`);
-  if (s.partTimeUntil) good('Working part-time till 65 gave the corpus five extra years to compound before you touched it. Those are the most valuable years it has.');
-  if (/Sold the house/.test(logText)) bad('You had to sell your home in retirement to eat. Home equity is real money — but only if you plan to release it, not if you are forced to.');
-  if (/Upgraded lifestyle after a promotion/.test(logText)) { const n = (logText.match(/Upgraded lifestyle after a promotion/g) || []).length; bad(`You upgraded your lifestyle after ${n} promotion${n > 1 ? 's' : ''}. Each one felt earned. Together they are the reason the raises never showed up in your net worth.`); }
-  if (/Banked the raise/.test(logText)) good('You banked at least one raise instead of spending it. Saving a raise costs nothing — you were already living without it.');
-  if (/kept the equity allocation into retirement/i.test(logText) && s.equityPct >= 60) bad('At 55 you chose to keep a heavy equity load into retirement. It worked or it didn\'t — but the point of the glide path is that you should not need luck at 59.');
-  if (s.dead && s.dead < 78) bad(`You died at ${s.dead}. Health was ${Math.round(s.health)}/100 at the end${s.selfCare ? '' : ' and you never turned on "look after yourself"'}. Money planning assumes you live; health is what makes the assumption true.`);
-  else if (s.health >= 70) good(`Health ${Math.round(s.health)}/100 at the end. ${s.selfCare ? 'The gym money was the best-returning line in your budget.' : 'Mostly luck and a sane lifestyle — it usually takes both.'}`);
-  else if (s.health < 45) bad(`Health ${Math.round(s.health)}/100 at the end. It raised every hospital bill and every premium for twenty years — the quietest tax you paid.`);
-  if (s.retiredAt && s.retiredAt < RETIRE_AGE) good(`You retired at ${s.retiredAt}. ${s.brokeAt ? 'The corpus did not stretch — early retirement needs 130%+ freedom, not 100%.' : 'The money held. That is what the freedom meter was for.'}`);
-  if (s.retired && s.equityPct >= 70) bad('You kept 70%+ in equity through retirement. When you are withdrawing, a crash can\'t be waited out — some of it has to be sold at the bottom.');
-  return les;
+  if (/Skipped term insurance/.test(logText) && s.kids.length) bad(89, `No term cover with a family. Had you died at ${at}, your family would have been left with ${money(nwAt)} and a lifetime of expenses.`);
+  else if (s.termCover && s.kids.length) good(63, `Term cover, with a family. Had you died at ${at}, your family would have had ${money(nwAt + TERM_COVER)} \u2014 the cover would have been most of it.`);
+  if (/rental flat/.test(logText) && s.rentalFlat) good(46, `The rental flat is worth ${money(s.rentalFlat)}${s.debts.rental > 0 ? ' with ' + money(s.debts.rental) + ' still owed' : ''}. Leverage worked \u2014 this time. Yield was only 3%; appreciation did the rest.`);
+  if (/education loan for your child/.test(logText)) bad(49, 'You borrowed at 9% for your child\'s college at the peak of your earning years. Starting a college fund at birth would have cost a fraction.');
+  if (/own education loan/.test(logText)) bad(34, 'Your child started life in debt, like you did. Not wrong \u2014 but note it was avoidable with an SIP started at their birth.');
+  if (/grand wedding/.test(logText)) bad(51, 'A grand wedding in your late fifties came straight out of your retirement corpus. Nobody remembers the buffet; everybody remembers being broke at 65.');
+  if (/Downsized/.test(logText)) good(47, 'You unlocked home equity by downsizing. A big house is a fine place to live and a terrible place to keep retirement money.');
+  if (gnw > nw * 1.5) bad(74, `The ghost beat you by ${money(gnw - nw)}. Same salary, same luck \u2014 the difference is entirely habits and decisions.`);
+  else if (nw >= gnw) good(72, `You beat the textbook plan by ${money(nw - gnw)}. Some of that is skill, some is nerve. Both count.`);
+  if (s.happy >= 70) good(57, 'You ended up genuinely happy. Money is a tool, not the score.');
+  if (s.happy < 35) bad(61, 'You ended up unhappy. Frugality that makes life joyless is its own kind of debt.');
+  if (/chit organiser has vanished/.test(logText)) bad(59, 'The chit fund paid you for three years \u2014 with your own money \u2014 and then vanished. The payouts are the bait. Unregulated schemes that "always pay" always pay until they don\'t.');
+  if (/RBI has shut/.test(logText)) bad(57, 'The 15% cooperative bank collapsed. Deposit insurance covers only \u20b95 L per bank; the extra 8.5% was the price of the risk, and you paid it.');
+  if (/starter kit is in a cupboard/.test(logText)) bad(24, 'The MLM starter kit. Small money, but the pattern matters: if the product is recruiting, you are the product.');
+  if (s.ltcg > 0) (s.ltcg > (s.epfAt60 || 1) * 0.1 ? bad : good)(41, `You paid ${money(s.ltcg)} in capital gains tax over your life${/Panic-sold/.test(logText) ? ' \u2014 a good chunk of it from panic-selling.' : '. Every sale is a taxable event; the cheapest strategy is to not sell.'}`);
+  if (s.npsAt60 > 0) good(48, `NPS built ${money(s.npsAt60)} by 60 on top of EPF, with an extra tax deduction every year. 40% of it became a lifelong annuity.`);
+  if (s.gratuity > 0) good(29, `Gratuity paid ${money(s.gratuity)} at 60 for ${s.tenure} years of loyalty. Job-hopping would likely have paid more \u2014 but this was free.`);
+  if (/Hopped jobs/.test(logText)) { const n = (logText.match(/Hopped jobs/g) || []).length; good(45, `You hopped jobs ${n} time${n > 1 ? 's' : ''} for +18% each. Over a career, switching usually beats loyalty \u2014 the gratuity you gave up was small next to the compounding raises.`); }
+  if (/personal loan to get through the layoff/.test(logText)) bad(36, 'A 14% personal loan bridged the layoff. Cheaper than a credit card, dearer than an emergency fund would have been.');
+  if (/Borrowed from family/.test(logText)) bad(27, 'You borrowed from family during a layoff. Interest-free, but not cost-free \u2014 you paid in pride and they paid in worry.');
+  if (/Started supporting your parents/.test(logText)) good(35, 'You supported your parents for over fifteen years. It cost real money and it is the reason you could look at yourself in the mirror.');
+  if (s.brokeAt) bad(94, `You ran out at ${s.brokeAt}. At 60 your corpus covered ${pct(ev.ready)} of costs; ${ev.ready >= 1 ? 'that looked fine \u2014 but medical costs rise faster than inflation, and a bad market early in retirement drains a corpus you are also drawing from.' : 'that was never going to stretch 25 years.'}`);
+  else good(80, `Your money lasted all 25 years of retirement and you left ${money(nw)} behind. ${ev.ready >= 1.5 ? 'You could have spent more along the way.' : 'That was well managed.'}`);
+  if (s.annuity) bad(53, `Your annuity paid ${money(s.annuity)}/yr at 60 and still ${money(s.annuity)}/yr at 85 \u2014 by then it bought less than half as much. Fixed payouts and inflation are enemies.`);
+  if (s.partTimeUntil) good(51, 'Working part-time till 65 gave the corpus five extra years to compound before you touched it. Those are the most valuable years it has.');
+  if (/Sold the house/.test(logText)) bad(73, 'You had to sell your home in retirement to eat. Home equity is real money \u2014 but only if you plan to release it, not if you are forced to.');
+  if (/Upgraded lifestyle after a promotion/.test(logText)) { const n = (logText.match(/Upgraded lifestyle after a promotion/g) || []).length; bad(68 + n * 2, `You upgraded your lifestyle after ${n} promotion${n > 1 ? 's' : ''}. Each one felt earned. Together they are the reason the raises never showed up in your net worth.`); }
+  if (/Banked the raise/.test(logText)) good(54, 'You banked at least one raise instead of spending it. Saving a raise costs nothing \u2014 you were already living without it.');
+  if (/kept the equity allocation into retirement/i.test(logText) && s.equityPct >= 60) { glided = true; bad(56, 'At 55 you chose to keep a heavy equity load into retirement. It worked or it didn\'t \u2014 but the point of the glide path is that you should not need luck at 59.'); }
+  if (s.dead && s.dead < 78) bad(67, `You died at ${s.dead}. Health was ${Math.round(s.health)}/100 at the end${s.selfCare ? '' : ' and you never turned on "look after yourself"'}. Money planning assumes you live; health is what makes the assumption true.`);
+  else if (s.health >= 70) good(44, `Health ${Math.round(s.health)}/100 at the end. ${s.selfCare ? 'The gym money was the best-returning line in your budget.' : 'Mostly luck and a sane lifestyle \u2014 it usually takes both.'}`);
+  else if (s.health < 45) bad(50, `Health ${Math.round(s.health)}/100 at the end. It raised every hospital bill and every premium for twenty years \u2014 the quietest tax you paid.`);
+  if (s.retiredAt && s.retiredAt < RETIRE_AGE) good(64, `You retired at ${s.retiredAt}. ${s.brokeAt ? 'The corpus did not stretch \u2014 early retirement needs 130%+ freedom, not 100%.' : 'The money held. That is what the freedom meter was for.'}`);
+  if (s.retired && s.equityPct >= 70 && !glided) bad(58, 'You kept 70%+ in equity through retirement. When you are withdrawing, a crash can\'t be waited out \u2014 some of it has to be sold at the bottom.');
+  return les.sort((a, b) => b.w - a.w);
 }
 
 // ---------- the story of your life ----------
@@ -1892,8 +1899,15 @@ function endGame() {
       <div class="row" style="margin-top:12px"><button class="ghost" id="copy${i}">Copy story</button> <button class="ghost" id="card${i}">Result card (PNG)</button></div></div>`;
     p.storyText = story.join('\n\n');
     // ---- lessons: five that matter most, the rest on request ----
-    const les = lessonsFor(p, ev), top = les.slice(0, 5), rest = les.slice(5);
-    tabs.lessons += `<div class="panel"><h3 class="eyebrow">${players.length > 1 ? p.name + ' — what' : 'What'} this life taught you</h3>${top.join('')}${rest.length ? `<div class="hidden" id="more${i}">${rest.join('')}</div><button class="ghost" style="margin-top:8px" id="moreBtn${i}">Show ${rest.length} more</button>` : ''}</div>`;
+    const les = lessonsFor(p, ev);
+    const pill = l => `<div class="lesson ${l.k}"><i aria-hidden="true">${l.k === 'good' ? '✓' : '!'}</i><span>${l.t}</span></div>`;
+    const cost = les.filter(l => l.k === 'bad').slice(0, 4), won = les.filter(l => l.k === 'good').slice(0, 3);
+    const rest = les.filter(l => !cost.includes(l) && !won.includes(l));
+    tabs.lessons += `<div class="panel"><h3 class="eyebrow">${players.length > 1 ? p.name + ' — what' : 'What'} this life taught you</h3>
+      <p class="muted" style="margin:0">Ordered by what it actually cost or saved you, not by when it happened.</p>
+      ${cost.length ? `<h4 class="lesshead">What cost you most</h4>${cost.map(pill).join('')}` : ''}
+      ${won.length ? `<h4 class="lesshead win">What you got right</h4>${won.map(pill).join('')}` : ''}
+      ${rest.length ? `<details class="more"><summary>The other ${rest.length}, smaller but still true</summary>${rest.map(pill).join('')}</details>` : ''}</div>`;
   });
   // ---- rewind ----
   if (players.length === 1) {
@@ -1913,7 +1927,6 @@ function endGame() {
   players.forEach((p, i) => {
     $('copy' + i).onclick = e => navigator.clipboard.writeText(p.storyText).then(() => e.target.textContent = 'Copied!');
     $('card' + i).onclick = () => downloadCard(p, evs[i]);
-    const mb = $('moreBtn' + i); if (mb) mb.onclick = () => { $('more' + i).classList.remove('hidden'); mb.remove(); };
   });
   $('btnAgain').onclick = () => startGame(false);
   $('end').querySelectorAll('.rewind button').forEach(b => b.onclick = () => rewindTo(+b.dataset.age));
