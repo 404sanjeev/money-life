@@ -68,6 +68,7 @@ function life(persona, startAge, seed, policy) {
     const d = draws[s.age - E.START_AGE];
     const c = E.cardFor(s, d);
     if (c) {
+      if ((E.PERSONAS[persona].skip || []).includes(c.id)) throw new Error(`${persona} was dealt the "${c.id}" card, which does not fit that life`);
       let i = picks[c.id] ?? 1; if (typeof i === 'function') i = i(s); const o = c.opts[i];
       if (o.can && !o.can(s)) i = c.ghostFallback ?? 1;
       if (i >= c.opts.length) i = c.opts.length - 1;
@@ -101,7 +102,7 @@ function checkStory(paras) {
 const quick = process.argv.includes('quick');
 const SEEDS = Array.from({ length: quick ? 6 : 16 }, (_, i) => i + 1);
 const failures = [], rows = [];
-const dist = arr => 'SABCDF'.split('').map(g => g + arr.filter(r => r.grade === g).length).filter(x => !/0$/.test(x)).join(' ');
+const dist = arr => 'SABCDF'.split('').map(g => [g, arr.filter(r => r.grade === g).length]).filter(([, n]) => n > 0).map(([g, n]) => g + n).join(' ');
 const share = (arr, f) => arr.filter(f).length / arr.length;
 function scenario(name, persona, startAge, policy, expect) {
   const res = [];
@@ -111,13 +112,14 @@ function scenario(name, persona, startAge, policy, expect) {
   }
   if (!res.length) return;
   const good = share(res, r => 'SA'.includes(r.grade)), bad = share(res, r => 'DF'.includes(r.grade));
-  const line = `${name.padEnd(28)} ${dist(res).padEnd(20)} broke ${Math.round(share(res, r => r.broke) * 100)}%  early ${Math.round(share(res, r => r.retiredAt && r.retiredAt < 60) * 100)}%  died<85 ${Math.round(share(res, r => r.dead) * 100)}%  avg happy ${Math.round(res.reduce((a, r) => a + r.happy, 0) / res.length)}  health ${Math.round(res.reduce((a, r) => a + r.health, 0) / res.length)}`;
+  const line = `${name.padEnd(28)} ${dist(res).padEnd(20)} broke ${Math.round(share(res, r => r.broke) * 100)}%  ghost ${Math.round(share(res, r => r.ghostBroke) * 100)}%  early ${Math.round(share(res, r => r.retiredAt && r.retiredAt < 60) * 100)}%  died<85 ${Math.round(share(res, r => r.dead) * 100)}%  avg happy ${Math.round(res.reduce((a, r) => a + r.happy, 0) / res.length)}  health ${Math.round(res.reduce((a, r) => a + r.health, 0) / res.length)}`;
   rows.push(line);
   for (const [k, [lo, hi]] of Object.entries(expect)) {
     const v = k === 'good' ? good : k === 'bad' ? bad : k === 'broke' ? share(res, r => r.broke) : k === 'early' ? share(res, r => r.retiredAt && r.retiredAt < 60) : 0;
     if (v < lo || v > hi) failures.push(`${name}: ${k} share ${(v * 100).toFixed(0)}% outside [${lo * 100}%, ${hi * 100}%]`);
   }
   if (res.some(r => r.ghostDead)) failures.push(`${name}: the ghost died (it must not)`);
+  if (share(res, r => r.ghostBroke) > 0.15) failures.push(`${name}: the textbook ghost went broke in ${Math.round(share(res, r => r.ghostBroke) * 100)}% of lives (max 15%) — the plan you are meant to beat must usually work`);
   if (res.some(r => r.years > 64)) failures.push(`${name}: a life ran more than 64 years`);
 }
 

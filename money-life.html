@@ -621,13 +621,16 @@ const LIFE = {                                 // cost multiplier, yearly happin
 const PERSONAS = {
   grad:   { name: 'Fresh graduate', diff: 'Normal', salary: 50000, loan: 25000, cash: 2000, cityMult: 1.0, scale: 1.0, layoff: 0.04, growth: INFL + 0.02,
             desc: () => `${money(50000)} salary · ${money(25000)} loan · metro · the default life` },
-  tier2:  { name: 'Tier-2 hustler', diff: 'Hard', salary: 20000, loan: 0, cash: 1000, cityMult: 0.7, scale: 0.5, layoff: 0.05, growth: INFL + 0.025,
-            desc: () => `${money(20000)} salary · no loan · small city · no degree, slower ladder` },
+  tier2:  { name: 'Tier-2 hustler', diff: 'Hard', salary: 20000, loan: 0, cash: 1000, cityMult: 0.7, scale: 0.5, layoff: 0.05, growth: INFL + 0.02,
+            skip: ['mba'],                                                        // an MBA needs a degree
+            desc: () => `${money(20000)} salary · no loan · small city · no degree` },
   topper: { name: 'IIT / IIM topper', diff: 'Easy money, hard life', salary: 150000, loan: 165000, cash: 5000, cityMult: 1.3, scale: 1.6, layoff: 0.07, growth: INFL + 0.015,
             desc: () => `${money(150000)} salary · ${money(165000)} loan · Bangalore · tech layoffs, expensive tastes` },
   govt:   { name: 'Government officer', diff: 'Easy', salary: 35000, loan: 10000, cash: 2000, cityMult: 0.9, scale: 0.85, layoff: 0, growth: INFL + 0.01, pension: true,
+            skip: ['job', 'hop31', 'hop47', 'mba', 'side'],                       // pay is set by the pay commission; conduct rules bar a private business
             desc: () => `${money(35000)} salary · ${money(10000)} loan · state capital · no layoffs, pension at 60` },
   heir:   { name: 'Family business heir', diff: 'Normal', salary: 30000, loan: 0, cash: 400000, cityMult: 1.0, scale: 1.0, layoff: 0.07, growth: INFL, heir: true,
+            skip: ['job', 'hop31', 'hop47', 'mba'],                               // there is no employer to leave
             desc: () => `${money(30000)} from the shop · no loan · ${money(400000)} in the bank · bad years happen` },
   you:    { name: 'Yourself', diff: 'Your numbers', custom: true, salary: 50000, loan: 0, cash: 2000, cityMult: 1.0, scale: 1.0, layoff: 0.04, growth: INFL + 0.02,
             desc: () => 'your salary · your loans · your savings · your family' },
@@ -690,7 +693,7 @@ function newState(personaId = 'grad', startAge, family) {
   const married = family !== 'single', kidsAt = P.kidsAges ? [...P.kidsAges] : P.kids ? [startAge - 2] : family === 'kid' ? [startAge - 4] : [];
   const s = {
     age: startAge, salary, cash: P.custom ? P.cash * 0.4 : P.cash + salary * 0.08 * yrs, equity: P.custom ? P.cash * 0.4 : salary * 0.06 * yrs, gold: 0, fd: P.custom ? P.cash * 0.2 : salary * 0.04 * yrs,
-    epf: P.pension ? 0 : salary * 0.07 * yrs * 1.4, ppf: 0, ppfStart: 0, ppfDrawn: 0, house: 0, rentalFlat: 0,
+    epf: P.pension || P.heir ? 0 : salary * 0.07 * yrs * 1.4, ppf: 0, ppfStart: 0, ppfDrawn: 0, house: 0, rentalFlat: 0,
     debts: { student: P.custom ? P.loan : Math.max(0, P.loan - salary * 0.12 * yrs), card: 0, car: 0, school: 0, mortgage: 0, rental: 0, kidloan: 0, personal: 0 },   // loan repaid at ~12% of salary a year
     mortgagePay: 0, rentalPay: 0, insured: !!P.insured, termCover: false, coverSince: 0,
     married, spouseSalary: married ? salary * 0.6 : 0, kids: kidsAt, happy: 55, cost: 1,                    // you start today, whatever your age
@@ -705,6 +708,7 @@ function newState(personaId = 'grad', startAge, family) {
   const shift = { insure: 0, term: 2, house: 2, car: 1 };
   s.shift = {};
   for (const c of CARDS) if (c.age < startAge) { if (c.id in shift) s.shift[c.id] = startAge + shift[c.id]; else s.done[c.id] = true; }
+  for (const id of P.skip || []) s.done[id] = true;                             // cards that make no sense for this life
   s.basis = s.equity;
   for (let a = START_AGE; a < startAge; a++) s.history.push(null);
   s.history.push(netWorth(s));
@@ -741,8 +745,10 @@ const locked = s => s.epf + s.ppf;
 const totalDebt = s => Object.values(s.debts).reduce((a, b) => a + b, 0);
 const netWorth = s => liquid(s) + locked(s) + s.house + s.rentalFlat - totalDebt(s);
 const household = s => s.salary + s.spouseSalary;
-const creep = s => Math.pow(Math.max(0.5, household(s) / (50000 * s.cost * (s.married ? 1.6 : 1))), 0.8);   // lifestyle inflation as income rises (per household)
-function livingBase(s) { return BASE_COST * s.cost * s.cityMult * LIFE[s.lifestyle].m * creep(s) * (s.married ? 1.5 : 1); }
+const creep = s => s.retired && s.retCreep ? s.retCreep : Math.pow(Math.max(0.5, household(s) / (50000 * s.cost * (s.married ? 1.6 : 1))), 0.8);   // lifestyle inflation as income rises (per household)
+const RETIRE_SPEND = 0.8;
+const SHOP_YEARS = 2;                          // a small business sells for 2–3 years of what it pays its owner; take the low end                       // retired: no commute, no work wardrobe — planners assume 70–80% of working-life living costs (health is added separately)
+function livingBase(s) { return BASE_COST * s.cost * s.cityMult * LIFE[s.lifestyle].m * creep(s) * (s.married ? 1.5 : 1) * (s.retired && s.age >= RETIRE_AGE ? RETIRE_SPEND : 1); }
 const rentOf = s => livingBase(s) * 0.35;
 function yearlyCosts(s) {
   let c = livingBase(s);
@@ -1034,8 +1040,8 @@ const WHY = {
 
 // The crunch: laid off with a thin cushion. Fires at the start of the year the layoff happens.
 const CRUNCH_CARD = {
-  id: 'crunch', title: 'Laid off', text: 'Six months without pay. {c} in the bank against {m}/month of bills and EMIs.',
-  vars: s => ({ c: money(s.cash), m: money((yearlyCosts(s) + s.mortgagePay + s.rentalPay) / 12) }),
+  id: 'crunch', title: '{t}', text: '{lead} {c} in the bank against {m}/month of bills and EMIs.',
+  vars: s => ({ c: money(s.cash), m: money((yearlyCosts(s) + s.mortgagePay + s.rentalPay) / 12), t: s.heir ? 'A bad year for the business' : 'Laid off', lead: s.heir ? 'Income has halved.' : 'Six months without pay.' }),
   opts: [
     { label: 'Sell investments', sub: 'Tax on the gains', can: s => s.equity + s.gold + s.fd >= yearlyCosts(s) * 0.4, apply: s => 'Sold investments to get through the layoff.' },
     { label: 'Personal loan at 14%', sub: 'Repaid over 3 years', apply: s => { s.crunchPlan = 'loan'; return 'Took a 14% personal loan to get through the layoff.'; } },
@@ -1046,10 +1052,10 @@ const CRUNCH_CARD = {
 
 // Fires the year after any promotion: the lifestyle-creep temptation, made visible.
 const HIKE_CARD = {
-  id: 'hike', title: 'Promoted: +12%', text: 'Household income is now {i}/yr. Everyone at this level lives a little bigger.',
-  vars: s => ({ i: money(household(s)) }),
+  id: 'hike', title: '{t}', text: 'Household income is now {i}/yr. Everyone at this level lives a little bigger.',
+  vars: s => ({ i: money(household(s)), t: s.heir ? 'A good year: +12%' : 'Promoted: +12%' }),
   opts: [
-    { label: 'Upgrade the lifestyle', sub: 'You earned it', can: s => s.lifestyle !== 'lavish', apply: s => { const o = ['frugal', 'normal', 'comfy', 'lavish']; s.lifestyle = o[Math.min(3, o.indexOf(s.lifestyle) + 1)]; s.happy += 4; return 'Upgraded lifestyle after a promotion.'; } },
+    { label: 'Upgrade the lifestyle', sub: 'You earned it', can: s => s.lifestyle !== 'lavish', apply: s => { const o = ['frugal', 'normal', 'comfy', 'lavish']; s.lifestyle = o[Math.min(3, o.indexOf(s.lifestyle) + 1)]; s.happy += 4; return 'Upgraded lifestyle after a ' + (s.heir ? 'good year.' : 'promotion.'); } },
     { label: 'Bank the raise', sub: 'Invest 10% more of the surplus', apply: s => { s.investPct = Math.min(100, s.investPct + 10); s.happy += 1; return 'Banked the raise.'; } },
     { label: 'Change nothing', sub: '', apply: s => 'Ignored the raise.' },
   ], ghost: 1,
@@ -1124,8 +1130,8 @@ function simulateYear(s, d) {
   let hit = 0; const e = d.event;
   if (e < 0.05 * (1.5 - s.health / 100)) { const c = (s.insured ? 1500 : 22000) * s.cost * Math.pow(1.03, s.age - START_AGE); hit += c; s.happy -= 3; msgs.push({ t: 'Hospital: ' + money(c) + (s.insured ? ' (insurance covered most of it).' : ' — no insurance.'), k: s.insured ? 'warn' : 'neg' }); }
   else if (e < 0.13) { const c = 2500 * s.cost; hit += c; msgs.push({ t: 'Car / home repair: ' + money(c) + '.', k: 'warn' }); }
-  else if (e < 0.20) { const b = s.salary * 0.08; own += b; msgs.push({ t: 'Bonus at work: +' + money(b) + '.', k: 'pos' }); }
-  else if (e < 0.26) { s.salary *= 1.12; s.happy += 2; s.justPromoted = true; msgs.push({ t: 'Promoted! Salary +12%.', k: 'pos' }); }
+  else if (e < 0.20) { const b = s.salary * 0.08; own += b; msgs.push({ t: (s.heir ? 'A big order came in: +' : 'Bonus at work: +') + money(b) + '.', k: 'pos' }); }
+  else if (e < 0.26) { s.salary *= 1.12; s.happy += 2; s.justPromoted = true; msgs.push({ t: s.heir ? 'The business grew: income +12%.' : 'Promoted! Salary +12%.', k: 'pos' }); }
   else if (e < 0.28 && s.age > 40) { const g = 40000 * s.cost; s.cash += g; msgs.push({ t: 'A relative left you ' + money(g) + '.', k: 'pos' }); }
   if (s.cosignHit === s.age) { const c = 15000 * s.cost; hit += c; s.happy -= 4; msgs.push({ t: 'Your friend defaulted. You pay the ' + money(c) + ' you guaranteed.', k: 'neg' }); s.cosignHit = 0; }
   // schemes that work at first
@@ -1153,7 +1159,7 @@ function simulateYear(s, d) {
   if (s.debts.rental < 1) s.rentalPay = 0;
 
   // --- EPF, tax, 80C (80C only out of money you actually have left) ---
-  const epfEmp = s.pension ? 0 : own * 0.035;                  // ~12% of basic pay; employer adds about the same to EPF (rest goes to pension)
+  const epfEmp = s.pension || s.heir ? 0 : own * 0.035;                  // ~12% of basic pay; employer adds about the same to EPF (rest goes to pension)
   s.epf += epfEmp * 2;
   const rentalIncome = s.rentalFlat * 0.03;
   const spouseTax = incomeTax(Math.max(0, spouse - STD_DED * s.cost), s.cost);
@@ -1260,14 +1266,17 @@ function deathHazard(s) { return s.age < 70 ? 0 : 0.003 + (s.age - 70) * 0.003 +
 
 // ---------- retirement: 60 → 85 ----------
 // EPF and PPF pay out, the salary stops, and the corpus has to last.
+function sellShop(s, msgs) { const v = s.salary * 12 * SHOP_YEARS; s.cash += v; s.shopSale = v; msgs.push({ t: 'Handed the business on. Your share of the shop came to ' + money(v) + ', the provident fund a shop owner never had.', k: 'pos' }); }
 function retire(s, msgs) {
+  s.retCreep = creep(s);                                    // the standard of living you retire on stays, in real terms
   s.retired = true; s.retiredAt = s.age;
   const early = s.age < RETIRE_AGE;
   const lump = s.epf + s.ppf;
   s.epfAt60 = s.epf; s.ppfAt60 = s.ppf; s.npsAt60 = s.nps;
   s.fd += lump; s.epf = 0; s.ppf = 0;
   if (s.nps > 0) { const lumpShare = early ? 0.2 : 0.6; s.fd += s.nps * lumpShare; s.annuity += s.nps * (1 - lumpShare) * 0.065; msgs.push({ t: 'NPS ' + (early ? 'exited early' : 'matured') + ' at ' + money(s.nps) + ': ' + Math.round(lumpShare * 100) + '% paid out, the rest became an annuity of ' + money(s.nps * (1 - lumpShare) * 0.065) + '/yr.', k: early ? 'warn' : 'pos' }); s.nps = 0; }
-  if (!s.pension && s.tenure >= 5) { s.gratuity = gratuityOf(s); s.cash += s.gratuity; msgs.push({ t: 'Gratuity for ' + s.tenure + ' years with your last employer: ' + money(s.gratuity) + '.', k: 'pos' }); }
+  if (s.heir && !(s.partTimeUntil > s.age)) sellShop(s, msgs);       // coasting part-time? the shop is sold when that ends
+  if (!s.pension && !s.heir && s.tenure >= 5) { s.gratuity = gratuityOf(s); s.cash += s.gratuity; msgs.push({ t: 'Gratuity for ' + s.tenure + ' years with your last employer: ' + money(s.gratuity) + '.', k: 'pos' }); }
   s.sideIncome *= 0.5;
   const P = PERSONAS[s.personaId];
   s.pensionPay = P.pension ? s.salary * 0.5 * (early ? Math.max(0.5, 1 - (RETIRE_AGE - s.age) * 0.04) : 1) : 0;
@@ -1275,7 +1284,7 @@ function retire(s, msgs) {
   const corpus = liquid(s), costs = retiredCosts(s);
   const passive = corpus * 0.04 + s.rentalFlat * 0.02 + s.pensionPay;
   s.at60 = { nw: netWorth(s), corpus, costs, passive, ready: passive / costs };
-  msgs.push({ t: 'You retired at ' + s.age + (early ? ' — early' : '') + '. EPF and PPF paid out ' + money(lump) + '. No more salary — the corpus of ' + money(corpus) + ' has to last ' + (END_AGE - s.age) + ' years.', k: 'pos' });
+  msgs.push({ t: 'You retired at ' + s.age + (early ? ' — early' : '') + '. ' + (s.heir || s.pension ? 'PPF' : 'EPF and PPF') + ' paid out ' + money(lump) + '. No more salary — the corpus of ' + money(corpus) + ' has to last ' + (END_AGE - s.age) + ' years.', k: 'pos' });
 }
 function medicalCosts(s) { return 3000 * s.cost * Math.pow(1.05, Math.max(0, s.age - RETIRE_AGE)) * (1.6 - s.health / 100) + (s.insured ? 3500 * s.cost : 0); }   // health inflation ~8%, senior premiums
 function retiredCosts(s) { return yearlyCosts({ ...s, kids: [], insured: false, termCover: false }) + medicalCosts(s); }
@@ -1284,6 +1293,7 @@ function retiredYear(s, d) {
   const msgs = [], L = LIFE[s.lifestyle];
   // income
   const partTime = s.partTimeUntil > s.age ? s.salary * 0.4 : 0;
+  if (s.heir && !s.shopSale && !partTime) sellShop(s, msgs);
   const income = s.pensionPay + s.annuity + partTime + s.rentalFlat * 0.03 + s.sideIncome;
   const tax = incomeTax(Math.max(0, s.pensionPay + s.annuity + partTime + s.sideIncome - STD_DED * s.cost), s.cost);
   s.taxPaid += tax;
@@ -1323,6 +1333,7 @@ function retiredYear(s, d) {
   else if (tot > 0) msgs.push({ t: 'Equity ' + (d.ret >= 0 ? '+' : '') + pct(d.ret) + ', gold ' + (d.gold >= 0 ? '+' : '') + pct(d.gold) + '.', k: '' });
   // happiness & time
   const nwBefore = s.history[s.history.length - 1];
+  s.pensionPay *= 1 + INFL;                                 // DA keeps a government pension level with prices
   s.cost *= 1 + INFL;
   s.happy += L.h - 0.5;
   if (partTime) s.happy -= 1;
@@ -1716,7 +1727,7 @@ function lessonsFor(p, ev) {
   if (s.annuity) bad(53, `Your annuity paid ${money(s.annuity)}/yr at 60 and still ${money(s.annuity)}/yr at 85 \u2014 by then it bought less than half as much. Fixed payouts and inflation are enemies.`);
   if (s.partTimeUntil) good(51, 'Working part-time till 65 gave the corpus five extra years to compound before you touched it. Those are the most valuable years it has.');
   if (/Sold the house/.test(logText)) bad(73, 'You had to sell your home in retirement to eat. Home equity is real money \u2014 but only if you plan to release it, not if you are forced to.');
-  if (/Upgraded lifestyle after a promotion/.test(logText)) { const n = (logText.match(/Upgraded lifestyle after a promotion/g) || []).length; bad(68 + n * 2, `You upgraded your lifestyle after ${n} promotion${n > 1 ? 's' : ''}. Each one felt earned. Together they are the reason the raises never showed up in your net worth.`); }
+  if (/Upgraded lifestyle after a (promotion|good year)/.test(logText)) { const n = (logText.match(/Upgraded lifestyle after a (promotion|good year)/g) || []).length; bad(68 + n * 2, `You upgraded your lifestyle after ${n} ${s.heir ? 'good year' : 'promotion'}${n > 1 ? 's' : ''}. Each one felt earned. Together they are the reason the raises never showed up in your net worth.`); }
   if (/Banked the raise/.test(logText)) good(54, 'You banked at least one raise instead of spending it. Saving a raise costs nothing \u2014 you were already living without it.');
   if (/kept the equity allocation into retirement/i.test(logText) && s.equityPct >= 60) { glided = true; bad(56, 'At 55 you chose to keep a heavy equity load into retirement. It worked or it didn\'t \u2014 but the point of the glide path is that you should not need luck at 59.'); }
   if (s.dead && s.dead < 78) bad(67, `You died at ${s.dead}. Health was ${Math.round(s.health)}/100 at the end${s.selfCare ? '' : ' and you never turned on "look after yourself"'}. Money planning assumes you live; health is what makes the assumption true.`);
@@ -1762,8 +1773,8 @@ const STORY = {
 // decisions that carry their age in the story
 const STORY_AGE = { marry: [0, 1], house: [0], kid: [0], retire: [0, 1, 2], early: [0, 1], college: [0, 1, 2], wedding: [0, 1, 2], rental: [0], crash: [0, 1, 2], kidhouse: [0], downsize: [0] };
 // what life threw at you (luck), as opposed to what you chose
-const LUCK = [[/serious illness/, 'a serious illness'], [/Laid off/, 'a layoff'], [/Bad year for the business/, 'a bad year for the business'], [/^Hospital/, 'a hospital bill'], [/Market crash/, 'a market crash'], [/spouse passed/, 'losing your spouse'], [/Promoted/, 'a promotion'], [/relative left you/, 'an inheritance']];
-const LUCK_PL = { 'a layoff': 'layoffs', 'a bad year for the business': 'bad years for the business', 'a hospital bill': 'hospital bills', 'a market crash': 'market crashes', 'a promotion': 'promotions', 'an inheritance': 'inheritances' };
+const LUCK = [[/serious illness/, 'a serious illness'], [/business grew/, 'a good year for the business'], [/Laid off/, 'a layoff'], [/Bad year for the business/, 'a bad year for the business'], [/^Hospital/, 'a hospital bill'], [/Market crash/, 'a market crash'], [/spouse passed/, 'losing your spouse'], [/Promoted/, 'a promotion'], [/relative left you/, 'an inheritance']];
+const LUCK_PL = { 'a good year for the business': 'good years for the business', 'a layoff': 'layoffs', 'a bad year for the business': 'bad years for the business', 'a hospital bill': 'hospital bills', 'a market crash': 'market crashes', 'a promotion': 'promotions', 'an inheritance': 'inheritances' };
 // choices that are non-events in a story ("no MBA", "the dream car skipped") — the ending sums up the ones that matter
 const STORY_DROP = { marry: [2], job: [1], kid: [1], mba: [1], vacation: [1], rental: [1], side: [1], cosign: [1], adviser: [1], dreamcar: [1], downsize: [1], hike: [2], hop31: [1], hop47: [1], chit: [1], mlm: [1], coop: [1], crypto: [1], kidhouse: [1], move: [1] };
 const CRUNCH_HOW = ['by selling investments', 'on a 14% personal loan', 'on money borrowed from family', 'by cutting costs to the bone'];
@@ -1833,7 +1844,7 @@ function storyFor(p, ev) {
         if (!re.test(e.t)) continue;
         const cardFor = (id, ok) => p.decisions.some(d => d.id === id && (d.age === e.age || d.age === e.age + 1) && (!ok || ok(d)));
         if (ph === 'a market crash' && (e.age < sa + 3 || cardFor('crash'))) break;
-        if (ph === 'a promotion' && cardFor('hike', d => d.opt < 2)) break;
+        if ((ph === 'a promotion' || ph === 'a good year for the business') && cardFor('hike', d => d.opt < 2)) break;
         if (ph === 'a hospital bill' && luck.some(l => l.ph === ph && l.age === e.age)) break;
         const c = (ph === 'a layoff' || ph === 'a bad year for the business') && (crunchAt[e.age] || crunchAt[e.age + 1]);
         if (c) { folded.add(c); through.push(`${You} got through ${ph} at ${e.age} ${CRUNCH_HOW[c.opt]}.`); break; }
@@ -1870,6 +1881,7 @@ function storyFor(p, ev) {
     if (beat) parts.push(beat);
     let t = `${Your} ${name}: ` + parts.join(' ');
     if (!solo) t = t.replace(/\byour\b/g, 'their');
+    if (s.heir) t = t.replace(/after (a|\w+) promotions?\b/g, (m, n) => n === 'a' ? 'after a good year' : `after ${n} good years`);
     paras.push(t);
   }
 
