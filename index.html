@@ -275,6 +275,7 @@
   @media (max-width: 800px) { .numgrid { grid-template-columns: 1fr; } .seedline { margin: 2px 0 0; flex: 1 0 100%; } }
   .badge .new { float: right; font: 700 12px/1 var(--body); letter-spacing: .1em; color: var(--gold-ink); background: var(--gold); border-radius: 999px; padding: 3px 6px; }
   .story p:first-of-type { overflow: hidden; }
+  .story p.coda { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); font-family: var(--display); font-size: 18px; line-height: 1.55; color: var(--text); }
   .story p:first-of-type::first-letter { font-family: var(--display); font-size: 3.1em; font-weight: 700; float: left; line-height: .85; margin: 4px 8px 0 0; color: var(--gold); }
   .diff div { padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 14px; } .diff div:last-child { border-bottom: 0; }
   .rewind { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
@@ -1653,7 +1654,7 @@ function evaluate(p) {
   else if (s.dead && !s.brokeAt) { letter = nw >= gnw * 0.5 ? 'A' : 'B'; title = `You passed away at ${s.dead} with ${money(nw)} to your name — the money outlived you.`; if (nw >= gnw && s.happy >= 60) letter = 'S'; }
   else if (s.brokeAt) {
     if (s.brokeAt < 70) { letter = 'F'; title = `The money ran out at ${s.brokeAt}.`; }
-    else if (s.brokeAt < 75) { letter = 'D'; title = `The money ran out at ${s.brokeAt}. Fifteen years short.`; }
+    else if (s.brokeAt < 75) { letter = 'D'; const gap = (s.dead || END_AGE) - s.brokeAt; title = `The money ran out at ${s.brokeAt}` + (gap > 1 ? ` — ${gap} years before the end.` : '.'); }
     else if (s.brokeAt < 80) { letter = 'C'; title = `The money ran out at ${s.brokeAt}. So close.`; }
     else { letter = 'B'; title = `The money ran out at ${s.brokeAt} — almost made it.`; }
   } else if (nw >= gnw && s.happy >= 60) { letter = 'S'; title = 'Your money outlived you, you were happy, and you beat the textbook.'; }
@@ -1760,25 +1761,135 @@ const STORY = {
 };
 // decisions that carry their age in the story
 const STORY_AGE = { marry: [0, 1], house: [0], kid: [0], retire: [0, 1, 2], early: [0, 1], college: [0, 1, 2], wedding: [0, 1, 2], rental: [0], crash: [0, 1, 2], kidhouse: [0], downsize: [0] };
-const EVENT_PHRASES = [[/MONEY RAN OUT/, 'the money running out'], [/Sold the house/, 'selling the house to survive'], [/serious illness/, 'a serious illness'], [/Laid off/, 'a layoff'], [/Hospital/, 'a hospital bill'], [/BANKRUPT/, 'bankruptcy'], [/crash/, 'a market crash'], [/spouse passed/, 'losing your spouse'], [/friend defaulted/, 'your friend\'s default'], [/Promoted/, 'a promotion'], [/relative left you/, 'an inheritance'], [/MBA done/, 'the MBA paying off'], [/side business works/, 'the side business taking off'], [/coin 4×/, 'the coin actually paying off']];
+// what life threw at you (luck), as opposed to what you chose
+const LUCK = [[/serious illness/, 'a serious illness'], [/Laid off/, 'a layoff'], [/Bad year for the business/, 'a bad year for the business'], [/^Hospital/, 'a hospital bill'], [/Market crash/, 'a market crash'], [/spouse passed/, 'losing your spouse'], [/Promoted/, 'a promotion'], [/relative left you/, 'an inheritance']];
+const LUCK_PL = { 'a layoff': 'layoffs', 'a bad year for the business': 'bad years for the business', 'a hospital bill': 'hospital bills', 'a market crash': 'market crashes', 'a promotion': 'promotions', 'an inheritance': 'inheritances' };
+// choices that are non-events in a story ("no MBA", "the dream car skipped") — the ending sums up the ones that matter
+const STORY_DROP = { marry: [2], job: [1], kid: [1], mba: [1], vacation: [1], rental: [1], side: [1], cosign: [1], adviser: [1], dreamcar: [1], downsize: [1], hike: [2], hop31: [1], hop47: [1], chit: [1], mlm: [1], coop: [1], crypto: [1], kidhouse: [1], move: [1] };
+const CRUNCH_HOW = ['by selling investments', 'on a 14% personal loan', 'on money borrowed from family', 'by cutting costs to the bone'];
+const NUMW = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+const numWord = n => NUMW[n] || String(n), capFirst = t => t.charAt(0).toUpperCase() + t.slice(1);
+const STORY_PL = {
+  'a lifestyle upgrade after a promotion': n => `lifestyle upgrades after ${numWord(n)} promotions`,
+  'a raise banked': n => `${numWord(n)} raises banked`,
+  "a child's college paid for": () => "both children's college paid for",
+  "a loan for a child's college": () => "loans for both children's college",
+  "a child's own education loan": () => 'both children on education loans of their own',
+  'a grand wedding for a child': () => 'grand weddings for both children',
+  'a modest wedding for a child': () => 'modest weddings for both children',
+  "a child's wedding paid by the child": () => 'both children paying for their own weddings',
+  'the dip bought in a crash': n => `the dip bought in ${numWord(n)} crashes`,
+  'nerves held through a crash': n => `nerves held through ${numWord(n)} crashes`,
+  'a panic-sell in a crash': n => `panic-selling in ${numWord(n)} crashes`,
+};
 const andList = a => a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 function storyFor(p, ev) {
-  const s = p.s, P = PERSONAS[personaId], you = players.length > 1 ? p.name : (playerName || 'You'), solo = you === 'You';
-  const sa = s.history.findIndex(v => v !== null) + START_AGE, st = newState(personaId, sa);
-  const paras = [`${you} started at ${sa} as ${/^[aeiou]/i.test(P.name) ? 'an' : 'a'} ${P.name.toLowerCase()}: ${money(st.salary)} a year${st.debts.student > 0 ? ', ' + money(st.debts.student) + ' of education loan' : ''}${st.cash > 20000 ? ' and ' + money(st.cash) + ' already in the bank' : ''}.`];
+  const s = p.s, P = PERSONAS[personaId];
+  const You = players.length > 1 ? p.name : (playerName || 'You'), solo = You === 'You';
+  const you = solo ? 'you' : You, Your = solo ? 'Your' : You + "'s", your = solo ? 'your' : 'their';
+  const sa = s.history.findIndex(v => v !== null) + START_AGE, st = newState(personaId, sa, familySel), last = s.dead || END_AGE;
+  const nwAt = a => { const v = s.history[a - START_AGE]; return typeof v === 'number' ? v : null; };
+  const own = d => (p.log.find(e => e.k === 'choice' && e.age === d.age) || { t: '' }).t;
+  const after = (re, from) => p.log.find(e => e.k !== 'choice' && e.age >= from && re.test(e.t));
+
+  // ---- the opening ----
+  const who = P.custom ? `on ${your} own numbers` : 'as ' + (/^[aeiou]/i.test(P.name) ? 'an ' : 'a ') + (/^[A-Z][a-z]/.test(P.name) ? P.name[0].toLowerCase() + P.name.slice(1) : P.name);
+  const fam = st.kids.length && !st.married ? ', with a two-year-old and no partner' : st.married && st.kids.length ? ', married with a young child' : st.married ? ', married' : '';
+  const paras = [`${You} started at ${sa} ${who}${fam}: ${money(st.salary)} a year${st.debts.student > 0 ? ', ' + money(st.debts.student) + ' of education loan' : ''}${st.cash > 20000 ? ' and ' + money(st.cash) + ' already in the bank' : ''}.`];
+
+  // a choice and what came of it, told as one sentence
+  const FOLLOW = {
+    crypto: d => /4×/.test(own(d)) ? `At ${d.age}, ${you} went all-in on a friend's coin. It actually 4×'d.` : /went to zero/.test(own(d)) ? `At ${d.age}, ${you} went all-in on a friend's coin. It went to zero.` : null,
+    side: d => /works/.test(own(d)) ? `${You} started a side business at ${d.age}, and it took off.` : /flopped/.test(own(d)) ? `${You} started a side business at ${d.age}. It flopped.` : null,
+    mba: d => { const e = after(/MBA done/, d.age); return e ? `An MBA on loan at ${d.age} paid off at ${e.age} with a 30% raise.` : null; },
+    chit: d => { const e = after(/chit organiser has vanished/, d.age); return e ? `${You} joined the building's chit fund at ${d.age}. It paid out for three years; at ${e.age} the organiser vanished with the pot.` : null; },
+    coop: d => { const e = after(/shut the cooperative bank/, d.age); return e ? `${You} chased a "guaranteed" 15% FD at ${d.age}; at ${e.age} the RBI shut the bank.` : null; },
+    mlm: d => after(/starter kit is in a cupboard/, d.age) ? `${You} bought a cousin's MLM starter kit at ${d.age}. It is still in a cupboard.` : null,
+    cosign: d => { const e = after(/friend defaulted/, d.age); return e ? `${You} guaranteed a friend's loan at ${d.age}; at ${e.age} the friend defaulted and ${you} paid.` : null; },
+  };
+
+  // a layoff and how it was survived are one beat, not two
+  const crunchAt = {}; p.decisions.filter(d => d.id === 'crunch').forEach(d => { crunchAt[d.age] = d; });
+  const folded = new Set();
+  let kidsSeen = st.kids.length;
+  const merge = items => {
+    const groups = [];
+    for (const it of items) { const g = groups.find(x => x.ph === it.ph); if (g) g.ages.push(it.age); else groups.push({ ...it, ages: [it.age] }); }
+    return groups.map(g => {
+      const n = g.ages.length, pl = g.pl || STORY_PL;
+      const base = n > 1 ? (pl[g.ph] ? (typeof pl[g.ph] === 'function' ? pl[g.ph](n) : pl[g.ph]) : g.ph + (n === 2 ? ' twice' : ', ' + numWord(n) + ' times')) : g.ph;
+      return g.showAge ? `${base} at ${andList(g.ages.map(String))}` : base;
+    });
+  };
+
   const decades = [[0, 29, 'twenties'], [30, 39, 'thirties'], [40, 49, 'forties'], [50, 59, 'fifties'], [60, 69, 'sixties'], [70, 79, 'seventies'], [80, 85, 'eighties']];
   for (const [a, b, name] of decades) {
-    const decs = p.decisions.filter(d => d.age >= a && d.age <= b && STORY[d.id]).filter((d, i, arr) => !((d.id === 'marry' && d.opt === 2 || d.id === 'kid' && d.opt === 1) && arr.slice(i + 1).some(e => e.id === d.id && e.opt === d.opt)));
-    let kidsSeen = p.decisions.filter(d => d.id === 'kid' && d.opt === 0 && d.age < a).length;
-    const dec = decs.map(d => { const ph = d.id === 'kid' && d.opt === 0 ? (kidsSeen++ ? 'a second child' : 'a first child') : STORY[d.id][d.opt]; return (STORY_AGE[d.id] || []).includes(d.opt) ? `${ph} at ${d.age}` : ph; });
-    const evs = []; const seen = new Set();
-    p.log.filter(e => e.age >= a && e.age <= b && e.k !== 'choice').forEach(e => { for (const [re, ph] of EVENT_PHRASES) if (re.test(e.t) && !seen.has(ph)) { seen.add(ph); evs.push(`${ph} at ${e.age}`); } });
-    if (!dec.length && !evs.length) continue;
-    let t = `${solo ? 'Your' : you + "'s"} ${name}: ` + (dec.length ? andList(dec) + '.' : 'a quiet stretch, head down.');
-    if (evs.length) t += ' Life served up ' + andList(evs) + '.';
-    paras.push(t.replace(/your parents/g, solo ? 'your parents' : 'their parents').replace(/a flat of your own/g, solo ? 'a flat of your own' : 'a flat of their own'));
+    if (b < sa || a > last) continue;
+    const decs = p.decisions.filter(d => d.age >= a && d.age <= b && STORY[d.id]);
+    // luck: drop crashes you had nothing in yet, and events already told by a decision that year
+    const luck = [], through = [];
+    p.log.filter(e => e.age >= a && e.age <= b && e.k !== 'choice').forEach(e => {
+      for (const [re, ph] of LUCK) {
+        if (!re.test(e.t)) continue;
+        const cardFor = (id, ok) => p.decisions.some(d => d.id === id && (d.age === e.age || d.age === e.age + 1) && (!ok || ok(d)));
+        if (ph === 'a market crash' && (e.age < sa + 3 || cardFor('crash'))) break;
+        if (ph === 'a promotion' && cardFor('hike', d => d.opt < 2)) break;
+        if (ph === 'a hospital bill' && luck.some(l => l.ph === ph && l.age === e.age)) break;
+        const c = (ph === 'a layoff' || ph === 'a bad year for the business') && (crunchAt[e.age] || crunchAt[e.age + 1]);
+        if (c) { folded.add(c); through.push(`${You} got through ${ph} at ${e.age} ${CRUNCH_HOW[c.opt]}.`); break; }
+        luck.push({ ph: ph.replace('your spouse', `${your} spouse`), age: e.age, showAge: true, pl: LUCK_PL });
+        break;
+      }
+    });
+    const items = [], follows = [];
+    for (const d of decs) {
+      if ((STORY_DROP[d.id] || []).includes(d.opt) || folded.has(d)) continue;
+      const f = d.opt === 0 && FOLLOW[d.id] && FOLLOW[d.id](d);
+      if (f) { follows.push(f); continue; }
+      const ph = d.id === 'kid' && d.opt === 0 ? (kidsSeen++ ? 'a second child' : 'a first child') : STORY[d.id][d.opt];
+      items.push({ ph, age: d.age, showAge: (STORY_AGE[d.id] || []).includes(d.opt) });
+    }
+    const outs = [], outAges = [], bk = p.log.filter(e => e.age >= a && e.age <= b && e.k !== 'choice' && /BANKRUPT/.test(e.t)).map(e => e.age);
+    outAges.push(...bk);
+    if (bk.length) outs.push(`${you} went bankrupt ${bk.length === 1 ? 'at ' + bk[0] : (bk.length === 2 ? 'twice' : numWord(bk.length) + ' times') + ', at ' + andList(bk.map(String))}`);
+    p.log.filter(e => e.age >= a && e.age <= b && e.k !== 'choice').forEach(e => {
+      if (/Sold the house/.test(e.t)) { outs.push(`the house had to be sold at ${e.age}`); outAges.push(e.age); }
+      else if (/THE MONEY RAN OUT/.test(e.t)) { outs.push(`the money ran out at ${e.age}`); outAges.push(e.age); }
+    });
+    const turn = b + 1, v = nwAt(turn), retiredBy = s.retiredAt && s.retiredAt < turn;
+    const beat = turn < last && v !== null && !(s.brokeAt && turn > s.brokeAt) ? `${You} turned ${turn} ${retiredBy ? 'with ' + money(v) + ' to live on' : v < 0 ? 'still ' + money(-v) + ' in the red' : 'worth ' + money(v)}.` : '';
+    const parts = [];
+    if (items.length) parts.push(andList(merge(items)) + '.');
+    parts.push(...follows, ...through);
+    if (!parts.length && !luck.length && !outs.length && !beat) continue;
+    if (!parts.length) parts.push(a >= (s.retiredAt || RETIRE_AGE) ? 'a quiet stretch.' : 'a quiet stretch, head down.');
+    else if (!items.length && solo) parts[0] = parts[0].replace(/^(You|At|An)\b/, m => m.toLowerCase());
+    // whichever came first is told first
+    const luckS = luck.length ? 'Life served up ' + andList(merge(luck)) + '.' : '', outS = outs.length ? capFirst(andList(outs)) + '.' : '';
+    if (outS && luckS && Math.min(...outAges) < Math.min(...luck.map(l => l.age))) parts.push(outS, luckS); else parts.push(...[luckS, outS].filter(Boolean));
+    if (beat) parts.push(beat);
+    let t = `${Your} ${name}: ` + parts.join(' ');
+    if (!solo) t = t.replace(/\byour\b/g, 'their');
+    paras.push(t);
   }
-  paras.push(s.dead ? `At ${s.dead}: gone, with ${money(ev.nw)} left behind and ${Math.round(s.happy)}/100 on the happiness meter. ${ev.title}` : `At 85: ${money(ev.nw)} left behind, ${Math.round(s.happy)}/100 on the happiness meter. ${ev.title}`);
+
+  // ---- the ending: the arc, what the life added up to, and the verdict ----
+  const end = [];
+  let peak = -Infinity, peakAge = sa;
+  s.history.forEach((v, i) => { if (typeof v === 'number' && v > peak) { peak = v; peakAge = START_AGE + i; } });
+  if (s.brokeAt && peakAge < s.brokeAt) end.push(`${Your} net worth peaked at ${money(peak)} at ${peakAge}. ${capFirst(numWord(s.brokeAt - peakAge))} year${s.brokeAt - peakAge > 1 ? 's' : ''} later it was gone.`);
+  else if (!s.brokeAt && peakAge <= last - 5 && ev.nw < peak * 0.8) end.push(`${Your} net worth peaked at ${money(peak)} at ${peakAge}${peakAge >= (s.retiredAt || RETIRE_AGE) - 1 ? ', and retirement drew it down from there' : ''}.`);
+  const asked = id => p.decisions.some(d => d.id === id);
+  const neverMarried = asked('marry') && !st.married && !p.decisions.some(d => d.id === 'marry' && d.opt < 2);
+  const noKids = asked('kid') && !st.kids.length && !p.decisions.some(d => d.id === 'kid' && d.opt === 0);
+  if (neverMarried || noKids) end.push(`${You} never ${neverMarried && noKids ? 'married and never had children' : neverMarried ? 'married' : 'had children'}.`);
+  const pitched = p.decisions.filter(d => ['crypto', 'chit', 'mlm', 'coop', 'adviser'].includes(d.id));
+  if (pitched.length >= 3 && pitched.every(d => d.opt === 1)) end.push(`${You} said no to all ${numWord(pitched.length)} get-rich-quick pitches that came ${your} way.`);
+  const H = Math.round(s.happy), miserable = s.happy < 30 ? ' Was it worth being miserable?' : '';
+  if (!s.dead) end.push(`At 85: ${ev.nw > 0 ? money(ev.nw) + ' left behind' : 'nothing left'}, and ${H}/100 on the happiness meter.` + (s.brokeAt ? miserable : ' ' + ev.title));
+  else if (s.brokeAt) end.push(`${You} passed away at ${s.dead}, with ${H}/100 on the happiness meter.${miserable}`);
+  else end.push(`${You} passed away at ${s.dead}, leaving ${money(ev.nw)} behind${ev.nw > 0 ? ' — the money outlived ' + (solo ? 'you' : 'them') : ''}. ${H}/100 on the happiness meter at the end.${miserable}`);
+  paras.push(end.join(' '));
   return paras;
 }
 
@@ -1809,7 +1920,7 @@ function downloadCard(p, ev) {
   txt('you', cx + cw - 20, cy + 30, 20, col, 700, 'right'); txt('ghost', cx + cw - 20, cy + 56, 20, '#8b90a3', 700, 'right');
   // story + badges
   y = cy + ch + 60;
-  const story = storyFor(p, ev).slice(1, 4);
+  const story = storyFor(p, ev).slice(-1);   // the ending is the line worth sharing; the decades do not fit
   for (const t of story) { y = wrap(t, 90, y, 22, '#c3c7d4', W - 180, 30) + 8; if (y > H - 200) break; }
   const got = ACHIEVEMENTS.filter(a => { try { return a.test(p, ev); } catch (e) { return false; } }).slice(0, 4).map(a => '✓ ' + a.name).join('   ');
   if (got) txt(got, 90, H - 120, 22, '#e6e8ef', 600);
@@ -1895,7 +2006,7 @@ function endGame() {
       ${ach.got.length ? `<div class="badges">${ach.got.map(a => badge(a, true)).join('')}</div>` : `<div class="muted">None this life — all ${ACHIEVEMENTS.length} are still there to go for.</div>`}
       ${missed.length ? `<details class="more"><summary>The ${missed.length} you did not get</summary><div class="badges" style="margin-top:8px">${missed.map(a => badge(a, false)).join('')}</div></details>` : ''}</div>`;
     // ---- story ----
-    tabs.story += `<div class="panel story"><h3>The story of ${players.length > 1 ? p.name + "'s" : 'your'} life</h3>${story.map((t, ix) => `<p>${ix ? t.replace(/^([^:]{3,44}:)/, '<b>$1</b>') : t}</p>`).join('')}
+    tabs.story += `<div class="panel story"><h3>The story of ${players.length > 1 ? p.name + "'s" : 'your'} life</h3>${story.map((t, ix) => ix === story.length - 1 ? `<p class="coda">${t}</p>` : `<p>${ix ? t.replace(/^([^:]{3,44}:)/, '<b>$1</b>') : t}</p>`).join('')}
       <div class="row" style="margin-top:12px"><button class="ghost" id="copy${i}">Copy story</button> <button class="ghost" id="card${i}">Result card (PNG)</button></div></div>`;
     p.storyText = story.join('\n\n');
     // ---- lessons: five that matter most, the rest on request ----

@@ -35,7 +35,7 @@ try { Object.defineProperty(global, 'navigator', { value: {}, configurable: true
 
 // ---------- load the game ----------
 const ctx = {};
-new Function('exportsTo', js + '\nObject.assign(exportsTo, { PERSONAS, newState, makeDraws, cardFor, applyCard, simulateYear, ghostYear, evaluate, netWorth, money, START_AGE, END_AGE, RETIRE_AGE, freedomOf, setG: g => { G = g; }, setPlayers: p => { players = p; }, setPersona: (id, a) => { personaId = id; startAgeSel = a; }, setSeed: v => { seed = v; draws = makeDraws(v); }, getG: () => G, updateDreams, DREAMS });')(ctx);
+new Function('exportsTo', js + '\nObject.assign(exportsTo, { PERSONAS, newState, makeDraws, cardFor, applyCard, simulateYear, ghostYear, evaluate, netWorth, money, START_AGE, END_AGE, RETIRE_AGE, freedomOf, setG: g => { G = g; }, setPlayers: p => { players = p; }, setPersona: (id, a) => { personaId = id; startAgeSel = a; }, setSeed: v => { seed = v; draws = makeDraws(v); }, getG: () => G, updateDreams, DREAMS, storyFor });')(ctx);
 const E = ctx;
 
 // ---------- policies ----------
@@ -82,7 +82,19 @@ function life(persona, startAge, seed, policy) {
     years++;
   }
   const ev = E.evaluate(p);
+  checkStory(E.storyFor(p, ev));
   return { grade: ev.letter, nw: ev.nw, gnw: ev.gnw, broke: s.brokeAt, dead: s.dead, retiredAt: s.retiredAt, happy: s.happy, health: s.health, bk: s.bankruptcies, years, ghostDead: G.dead, ghostBroke: G.brokeAt };
+}
+
+// ---------- the story must read as prose: no template leaks, no doubled words, nothing told after it ended ----------
+function checkStory(paras) {
+  const bad = [[/undefined|NaN|null|\[object/, 'template leak'], [/\b(\w+) \1\b/i, 'doubled word'], [/₹0 to live on|with ₹0 left/, 'counting money after it ran out'],
+    [/ ,|,,|\.\.(?!\.)|\s\./, 'stray punctuation'], [/\bat at\b/, 'doubled "at"'], [/^\s*$/, 'empty paragraph']];
+  paras.forEach((t, i) => {
+    for (const [re, why] of bad) if (re.test(t)) throw new Error(`story ${why}: "${t.slice(0, 140)}"`);
+    if (!/[.?]$/.test(t)) throw new Error(`story paragraph ${i} does not end a sentence: "${t.slice(-80)}"`);
+    if (t.length > 900) throw new Error(`story paragraph ${i} runs ${t.length} chars`);
+  });
 }
 
 // ---------- scenarios and assertions ----------
